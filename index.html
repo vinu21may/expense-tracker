@@ -258,6 +258,7 @@ nav.tabs button[data-tab="spending"]  { --tint: #ff7a59; }
 nav.tabs button[data-tab="txns"]      { --tint: #38bdf8; }
 nav.tabs button[data-tab="accounts"]  { --tint: #2dd4a0; }
 nav.tabs button[data-tab="bills"]     { --tint: #f5b83d; }
+nav.tabs button[data-tab="subs"]      { --tint: #a78bfa; }
 nav.tabs button[data-tab="assets"]    { --tint: #4ade80; }
 nav.tabs button[data-tab="invest"]    { --tint: #f472b6; }
 nav.tabs button[data-tab="salary"]    { --tint: #facc15; }
@@ -501,6 +502,18 @@ table.top-exp .te-cat-inline { display: none; }
                     padding: 4px 0; cursor: pointer; }
 .card.flash { box-shadow: 0 0 0 2px var(--series-1), var(--shadow); transition: box-shadow .4s; }
 .up { color: var(--good-text); } .down { color: var(--critical); }
+/* Subscriptions tab (v120) */
+.sub-sort { display: inline-flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+.sub-sort button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); }
+.sub-sort button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text-primary); border-color: transparent; }
+.sub-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 130px; margin: 8px 0 4px; }
+.sub-months .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.sub-months .col i { display: block; width: 70%; max-width: 34px; border-radius: 999px; background-color: #a78bfa; min-height: 3px; }
+.sub-months .col span { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.sub-months .col b { font-size: 10.5px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; white-space: nowrap; }
+@media (max-width: 560px) { .sub-months .col b { display: none; } }
+@media (max-width: 860px) { table.sub-tbl th:nth-child(3), table.sub-tbl td:nth-child(3) { display: none; } table.sub-tbl td, table.sub-tbl th { padding-left: 6px; padding-right: 6px; } }
 /* Gold price card (v115) */
 .gold-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 4px 0 10px; }
 .gold-val { font-size: clamp(26px, 4.2vw, 36px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -977,6 +990,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
       <button role="tab" data-tab="txns" data-tip="Transactions" aria-label="Transactions" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg><span class="lbl">Transactions</span></button>
       <button role="tab" data-tab="accounts" data-tip="Bank &amp; Cards" aria-label="Bank &amp; Cards" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/></svg><span class="lbl">Bank &amp; Cards</span></button>
       <button role="tab" data-tab="bills" data-tip="Upcoming Bills" aria-label="Upcoming Bills" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span class="lbl">Upcoming Bills</span></button>
+      <button role="tab" data-tab="subs" data-tip="Subscriptions" aria-label="Subscriptions" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg><span class="lbl">Subscriptions</span></button>
       <div class="sb-group" aria-hidden="true">Wealth</div>
       <button role="tab" data-tab="assets" data-tip="Assets" aria-label="Assets" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Assets</span></button>
       <button role="tab" data-tab="invest" data-tip="Where to Invest" aria-label="Where to Invest" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span class="lbl">Where to Invest</span></button>
@@ -1014,6 +1028,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
     <section id="tab-accounts" class="hide"></section>
     <section id="tab-assets"   class="hide"></section>
     <section id="tab-bills"     class="hide"></section>
+    <section id="tab-subs"      class="hide"></section>
     <section id="tab-insurance" class="hide"></section>
     <section id="tab-emergency" class="hide"></section>
     <section id="tab-salary"    class="hide"></section>
@@ -1045,7 +1060,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v119";
+var APP_BUILD = "finances-shell-v120";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4204,7 +4219,9 @@ function billSchedule(today, end) {
   function daysTo(iso) { return Math.round((new Date(iso + "T00:00:00") - new Date(today + "T00:00:00")) / 86400000); }
   // a one-off (a card bill) that the morning check found paid is marked "Paid": gone
   var allBills = DATA.bills || [];
-  var bills = allBills.filter(function (b) { return b.status !== "Paid"; });
+  // "Ended" (25 Nov 2026): cancelled or expiring, will not charge again; the
+  // Subscriptions tab lists it, the Bills tab and Overview tile do not
+  var bills = allBills.filter(function (b) { return b.status !== "Paid" && b.status !== "Ended"; });
 
   // what the morning check (check_bills_paid.py) found paid, in the calendar or Mail
   var paidLately = allBills.filter(function (b) { return b.lastPaid && daysTo(b.lastPaid) >= -14; })
@@ -4257,6 +4274,180 @@ function billSchedule(today, end) {
   });
   occ.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.b.name.localeCompare(b.b.name); });
   return { allBills: allBills, bills: bills, paidLately: paidLately, unpaid: unpaid, occ: occ };
+}
+
+/* =====================================================================
+   Subscriptions tab (v120, 25 Nov 2026). Built from the same Upcoming Bills
+   rows as the Bills tab (group "Subscriptions"), so a renewal date or a
+   price is kept in one place. Status: Active, Trial (charges unless
+   cancelled), Check (may not be live: kept out of the totals), Question,
+   Ended (cancelled or expiring). The bank cannot name most of them: Apple
+   bills fifteen-odd apps as one merchant, some from the Apple Account
+   balance, so the ledger figure at the bottom is shown beside, not instead.
+   ===================================================================== */
+function subPerYear(b) {
+  var e = String(b.every || "").toLowerCase(), a = b.amount || 0;
+  if (/week/.test(e)) return a * 52;
+  if (/2 month/.test(e)) return a * 6;
+  if (/quarter|3 month/.test(e)) return a * 4;
+  if (/month/.test(e)) return a * 12;
+  if (/year|annual/.test(e)) return a;
+  return 0;
+}
+function subRoute(b) {
+  var v = b.via || "";
+  if (/apple/i.test(v)) return "Apple";
+  if (/google play/i.test(v)) return "Google Play";
+  if (/card/i.test(v)) return "Credit card";
+  return "Bank autopay";
+}
+function renderSubs() {
+  var now = new Date(), today = isoDate(now);
+  var far = isoDate(new Date(now.getFullYear() + 3, now.getMonth(), now.getDate()));
+  function daysTo(iso) { return Math.round((new Date(iso + "T00:00:00") - new Date(today + "T00:00:00")) / 86400000); }
+  function longDate(d) { return dayLabel(d) + " " + d.slice(0, 4); }
+  var sort = STATE.subsSort || "cost";
+
+  var all = (DATA.bills || []).filter(function (b) { return b.group === "Subscriptions"; }).map(function (b) {
+    var nx = b.status === "Ended" ? null : (billDates(b.due, b.every, today, far)[0] || null);
+    return { b: b, year: subPerYear(b), next: nx ? nx.date : null, route: subRoute(b) };
+  });
+  if (!all.length) {
+    el("tab-subs").innerHTML = '<div class="card"><div class="empty">No subscriptions in this data yet. They come from the Subscriptions rows of the Upcoming Bills sheet.</div></div>';
+    return;
+  }
+  var live = all.filter(function (x) { return /^(Active|Trial|Question)$/.test(x.b.status); });
+  var check = all.filter(function (x) { return x.b.status === "Check"; });
+  var ended = all.filter(function (x) { return x.b.status === "Ended"; });
+  var perYear = live.reduce(function (s, x) { return s + x.year; }, 0);
+  var soon = live.filter(function (x) { return x.next && daysTo(x.next) <= 30; });
+  var soonAmt = soon.reduce(function (s, x) { return s + (x.b.amount || 0); }, 0);
+
+  function cadence(b) {
+    var e = String(b.every || "").toLowerCase();
+    return /week/.test(e) ? "a week" : /2 month/.test(e) ? "every 2 months" : /month/.test(e) ? "a month" : /year/.test(e) ? "a year" : esc(b.every);
+  }
+  function pill(x) {
+    var b = x.b;
+    if (b.status === "Trial") return ' <span class="pill warn">trial</span>';
+    if (b.status === "Check") return ' <span class="pill">check · not in total</span>';
+    if (b.status === "Question") return ' <span class="pill warn">check</span>';
+    if (b.status === "Ended") return ' <span class="pill">ended</span>';
+    return "";
+  }
+  function nextCell(x) {
+    if (x.b.status === "Ended") return '<span class="muted">' + (x.b.due && x.b.due >= today ? 'ends ' + dayLabel(x.b.due) : 'ended') + '</span>';
+    if (x.b.status === "Check") return '<span class="muted">may have lapsed</span>';
+    if (!x.next) return '<span class="muted">—</span>';
+    var d = daysTo(x.next);
+    return longDate(x.next) + (d <= 7 ? ' <span class="pill warn">' + (d === 0 ? "today" : d + (d === 1 ? " day" : " days")) + '</span>' : '');
+  }
+
+  var rowsList = live.concat(check).slice().sort(function (a, c) {
+    if (sort === "date") {
+      if (!a.next !== !c.next) return a.next ? -1 : 1;
+      return a.next === c.next ? c.year - a.year : (a.next < c.next ? -1 : 1);
+    }
+    if (sort === "name") return a.b.name.localeCompare(c.b.name);
+    var ac = a.b.status === "Check" ? 1 : 0, cc = c.b.status === "Check" ? 1 : 0;
+    return ac !== cc ? ac - cc : c.year - a.year;
+  });
+  var table = rowsList.map(function (x) {
+    var b = x.b, counted = b.status !== "Check";
+    return '<tr><td class="desc"><b>' + esc(b.name) + '</b>' + pill(x) +
+      '<div class="muted" style="font-size:12.5px;margin-top:3px">' + esc(b.via) + '</div></td>' +
+      '<td class="num">' + money(b.amount) + '<div class="muted" style="font-size:12px">' + cadence(b) + '</div></td>' +
+      '<td class="num">' + (counted ? money(x.year) : '<span class="muted">' + money(x.year) + '</span>') + '</td>' +
+      '<td>' + nextCell(x) + '</td></tr>';
+  }).join("");
+
+  /* how each is paid: the point being how much never shows by name on a statement */
+  var routes = {};
+  live.forEach(function (x) {
+    var r = routes[x.route] || (routes[x.route] = { n: 0, y: 0 });
+    r.n++; r.y += x.year;
+  });
+  var routeOrder = ["Apple", "Bank autopay", "Credit card", "Google Play"];
+  var maxR = Math.max.apply(null, routeOrder.map(function (k) { return routes[k] ? routes[k].y : 0; }).concat([1]));
+  var routeHtml = routeOrder.filter(function (k) { return routes[k]; }).map(function (k) {
+    var r = routes[k];
+    return '<div class="kv" style="align-items:center"><span>' + esc(k) + ' <span class="muted">· ' + nOf(r.n, "subscription") + '</span></span><b>' + money(r.y) + '<span class="muted" style="font-weight:400"> a year</span></b></div>' +
+      '<div class="bar" style="margin:4px 0 12px"><i style="width:' + Math.max(2, r.y / maxR * 100).toFixed(1) + '%;background-color:#a78bfa"></i></div>';
+  }).join("");
+
+  var decide = all.filter(function (x) { return /^(Trial|Check|Question)$/.test(x.b.status); });
+  var decideHtml = decide.length ? decide.map(function (x) {
+    var b = x.b;
+    return '<tr><td class="desc"><b>' + esc(b.name) + '</b>' + pill(x) +
+      (b.notes ? '<div class="muted" style="font-size:12.5px;margin-top:3px">' + esc(b.notes) + '</div>' : '') + '</td>' +
+      '<td class="num">' + money(b.amount) + '<div class="muted" style="font-size:12px">' + cadence(b) + '</div></td></tr>';
+  }).join("") : '';
+
+  var endedHtml = ended.map(function (x) {
+    return '<tr><td class="desc"><b>' + esc(x.b.name) + '</b>' + pill(x) +
+      (x.b.notes ? '<div class="muted" style="font-size:12.5px;margin-top:3px">' + esc(x.b.notes) + '</div>' : '') + '</td>' +
+      '<td class="num"><span class="muted">' + money(x.b.amount) + ' ' + cadence(x.b) + '</span></td></tr>';
+  }).join("");
+
+  /* what the bank actually shows under Subscriptions, last 12 months */
+  var curK = today.slice(0, 7), mk = [];
+  for (var i = 11; i >= 0; i--) mk.push(isoDate(new Date(now.getFullYear(), now.getMonth() - i, 1)).slice(0, 7));
+  var byM = {}; mk.forEach(function (k) { byM[k] = 0; });
+  catRows("Subscriptions").forEach(function (t) { var k = monthKey(t.d); if (k in byM) byM[k] += catAmt(t); });
+  var bankYear = mk.reduce(function (s, k) { return s + byM[k]; }, 0);
+  var maxM = Math.max.apply(null, mk.map(function (k) { return byM[k]; }).concat([1]));
+  var monthsHtml = '<div class="sub-months">' + mk.map(function (k) {
+    var v = byM[k];
+    return '<div class="col" title="' + monthShort(k) + ' ' + k.slice(0, 4) + ': ' + money(v) + '">' +
+      (v ? '<b>' + moneyShort(v) + '</b>' : '') +
+      '<i class="clay" style="height:' + (v ? Math.max(3, v / maxM * 92) : 0) + '%"></i>' +
+      '<span>' + monthShort(k).slice(0, 3) + (k === curK ? '*' : '') + '</span></div>';
+  }).join("") + '</div>';
+
+  el("tab-subs").innerHTML =
+    '<div class="grid k4" style="margin-bottom:16px">' +
+      '<div class="tile"><div class="lbl">Per month</div><div class="val">' + money(perYear / 12) + '</div><div class="sub">yearly plans spread over 12 months</div></div>' +
+      '<div class="tile"><div class="lbl">Per year</div><div class="val">' + money(perYear) + '</div><div class="sub">' + nOf(live.length, "live subscription") + '</div></div>' +
+      '<div class="tile"><div class="lbl">Renewing in 30 days</div><div class="val">' + money(soonAmt) + '</div><div class="sub">' + nOf(soon.length, "renewal") + '</div></div>' +
+      '<div class="tile"><div class="lbl">To check</div><div class="val">' + decide.length + '</div><div class="sub">trials and ones that may have lapsed</div></div>' +
+    '</div>' +
+
+    '<div class="card"><h2>All subscriptions</h2>' +
+      '<p class="cap">Price, what it comes to over a year, and the next renewal. Taken from the Upcoming Bills sheet, ' +
+      'kept up to date from Apple’s receipts and your bank alerts. Ones marked “check” may have lapsed and are left out of the totals.</p>' +
+      '<div class="sub-sort" role="group" aria-label="Sort">' +
+        [["cost", "Costliest first"], ["date", "Next renewal"], ["name", "A–Z"]].map(function (o) {
+          return '<button type="button" data-sort="' + o[0] + '" class="' + (sort === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+        }).join("") + '</div>' +
+      '<div class="tbl-scroll"><table class="sub-tbl"><thead><tr><th>Subscription</th><th class="num">Price</th><th class="num">Per year</th><th>Next renewal</th></tr></thead>' +
+      '<tbody>' + table + '</tbody></table></div></div>' +
+
+    '<div class="grid k2" style="margin-top:16px">' +
+      '<div class="card"><h2>How they’re paid</h2>' +
+        '<p class="cap">Live subscriptions by route, per year. Apple charges every app as one “APPLE SERVICES” line, ' +
+        'and some from your Apple Account balance with no bank line at all, so the statement can’t tell you what these are.</p>' +
+        routeHtml + '</div>' +
+      '<div class="card"><h2>To check</h2>' +
+        '<p class="cap">Only Settings → your name → Subscriptions on the iPhone shows for certain what is still live.</p>' +
+        (decideHtml ? '<div class="tbl-scroll"><table><tbody>' + decideHtml + '</tbody></table></div>' : '<div class="empty">Nothing to check.</div>') +
+      '</div>' +
+    '</div>' +
+
+    '<div class="card" style="margin-top:16px"><h2>What the bank shows</h2>' +
+      '<p class="cap">Everything filed under Subscriptions in your ledger over the last 12 months: ' + money(bankYear) +
+      ', against ' + money(perYear) + ' a year on the list above. They never match exactly: the ledger also holds one-off app ' +
+      'purchases, Apple Account top-ups and extra-usage top-ups, and each yearly plan lands in a single month. * month still under way.</p>' +
+      monthsHtml + '</div>' +
+
+    (ended.length
+      ? '<div class="card" style="margin-top:16px"><h2>Ended or ending</h2>' +
+          '<p class="cap">Cancelled, or set not to renew. They will not charge again.</p>' +
+          '<div class="tbl-scroll"><table><tbody>' + endedHtml + '</tbody></table></div></div>'
+      : '');
+
+  el("tab-subs").querySelectorAll(".sub-sort button").forEach(function (btn) {
+    btn.addEventListener("click", function () { STATE.subsSort = btn.getAttribute("data-sort"); renderSubs(); });
+  });
 }
 
 function renderBills() {
@@ -7180,7 +7371,7 @@ function switchTab(name, keepSelecting) {
   var pt = el("page-title");
   if (pt) pt.textContent = tabLabel();
   if (document.body.classList.contains("sb-open")) sbOpen(false);
-  ["overview", "monthly", "salary", "tax", "spending", "txns", "accounts", "assets", "bills", "insurance", "emergency", "amma", "invest"].forEach(function (t) {
+  ["overview", "monthly", "salary", "tax", "spending", "txns", "accounts", "assets", "bills", "subs", "insurance", "emergency", "amma", "invest"].forEach(function (t) {
     el("tab-" + t).classList.toggle("hide", t !== name);
   });
   if (name === "overview") renderOverview();
@@ -7189,6 +7380,7 @@ function switchTab(name, keepSelecting) {
   if (name === "txns")     renderTxns();
   if (name === "accounts" || name === "assets") renderAssets();
   if (name === "bills")     renderBills();
+  if (name === "subs")      renderSubs();
   if (name === "insurance") renderInsurance();
   if (name === "emergency") renderEmergency();
   if (name === "salary")    renderSalary();
