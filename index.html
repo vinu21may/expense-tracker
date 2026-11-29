@@ -513,7 +513,12 @@ table.top-exp .te-cat-inline { display: none; }
 .sub-months .col span { font-size: 11px; color: var(--muted); margin-top: 5px; }
 .sub-months .col b { font-size: 10.5px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; white-space: nowrap; }
 @media (max-width: 560px) { .sub-months .col b { display: none; } }
-@media (max-width: 860px) { table.sub-tbl th:nth-child(3), table.sub-tbl td:nth-child(3) { display: none; } table.sub-tbl td, table.sub-tbl th { padding-left: 6px; padding-right: 6px; } }
+.pay-chip { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+  background: color-mix(in srgb, #a78bfa 20%, transparent); color: var(--text-primary); }
+table.sub-tbl td.paidby { min-width: 150px; max-width: 240px; }
+@media (max-width: 860px) { table.sub-tbl th:nth-child(4), table.sub-tbl td:nth-child(4) { display: none; } table.sub-tbl td, table.sub-tbl th { padding-left: 6px; padding-right: 6px; } }
+.pay-mobile { display: none; margin-top: 5px; }
+@media (max-width: 560px) { table.sub-tbl th:nth-child(2), table.sub-tbl td.paidby { display: none; } .pay-mobile { display: block; } }
 /* Gold price card (v115) */
 .gold-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 4px 0 10px; }
 .gold-val { font-size: clamp(26px, 4.2vw, 36px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -1060,7 +1065,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v120";
+var APP_BUILD = "finances-shell-v121";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4294,13 +4299,20 @@ function subPerYear(b) {
   if (/year|annual/.test(e)) return a;
   return 0;
 }
-function subRoute(b) {
-  var v = b.via || "";
-  if (/apple/i.test(v)) return "Apple";
-  if (/google play/i.test(v)) return "Google Play";
-  if (/card/i.test(v)) return "Credit card";
-  return "Bank autopay";
+/* How a subscription is paid, in plain words: a short route name plus where the
+   money actually comes from. "Apple Account" alone means billed to the Apple
+   Account balance (store credit, topped up separately) -- no bank line of its own. */
+function payHow(b) {
+  var v = b.via || "", acct = (v.match(/HDFC-\d{4}|SBI-\d{4}/) || [""])[0];
+  var card = (v.match(/card\s*(\d{4})/i) || [])[1];
+  if (/google play/i.test(v)) return { route: "Google Play", detail: "Charged by Google Play" };
+  if (/apple/i.test(v) && /autopay/i.test(v)) return { route: "Apple · UPI AutoPay", detail: (acct ? "From " + acct + "; " : "") + "bank shows APPLE MEDIA SERVICES" };
+  if (/apple/i.test(v)) return { route: "Apple Account balance", detail: "Uses your Apple Account credit, no bank line" };
+  if (card) return { route: /debit/i.test(v) ? "Debit card" : "Card", detail: "Card " + card + (acct ? " on " + acct : "") };
+  if (/autopay/i.test(v)) return { route: "UPI AutoPay", detail: acct ? "From " + acct : "" };
+  return { route: v || "Not recorded", detail: v ? "" : "How it's paid isn't recorded yet" };
 }
+function subRoute(b) { return payHow(b).route; }
 function renderSubs() {
   var now = new Date(), today = isoDate(now);
   var far = isoDate(new Date(now.getFullYear() + 3, now.getMonth(), now.getDate()));
@@ -4353,9 +4365,11 @@ function renderSubs() {
     return ac !== cc ? ac - cc : c.year - a.year;
   });
   var table = rowsList.map(function (x) {
-    var b = x.b, counted = b.status !== "Check";
+    var b = x.b, counted = b.status !== "Check", ph = payHow(b);
     return '<tr><td class="desc"><b>' + esc(b.name) + '</b>' + pill(x) +
-      '<div class="muted" style="font-size:12.5px;margin-top:3px">' + esc(b.via) + '</div></td>' +
+        '<div class="pay-mobile"><span class="pay-chip">' + esc(ph.route) + '</span></div></td>' +
+      '<td class="paidby"><span class="pay-chip">' + esc(ph.route) + '</span>' +
+        (ph.detail ? '<div class="muted" style="font-size:12px;margin-top:3px">' + esc(ph.detail) + '</div>' : '') + '</td>' +
       '<td class="num">' + money(b.amount) + '<div class="muted" style="font-size:12px">' + cadence(b) + '</div></td>' +
       '<td class="num">' + (counted ? money(x.year) : '<span class="muted">' + money(x.year) + '</span>') + '</td>' +
       '<td>' + nextCell(x) + '</td></tr>';
@@ -4367,7 +4381,8 @@ function renderSubs() {
     var r = routes[x.route] || (routes[x.route] = { n: 0, y: 0 });
     r.n++; r.y += x.year;
   });
-  var routeOrder = ["Apple", "Bank autopay", "Credit card", "Google Play"];
+  var routeOrder = ["Apple Account balance", "Apple · UPI AutoPay", "UPI AutoPay", "Debit card", "Card", "Google Play"];
+  Object.keys(routes).forEach(function (k) { if (routeOrder.indexOf(k) < 0) routeOrder.push(k); });
   var maxR = Math.max.apply(null, routeOrder.map(function (k) { return routes[k] ? routes[k].y : 0; }).concat([1]));
   var routeHtml = routeOrder.filter(function (k) { return routes[k]; }).map(function (k) {
     var r = routes[k];
@@ -4413,13 +4428,13 @@ function renderSubs() {
     '</div>' +
 
     '<div class="card"><h2>All subscriptions</h2>' +
-      '<p class="cap">Price, what it comes to over a year, and the next renewal. Taken from the Upcoming Bills sheet, ' +
+      '<p class="cap">How each is paid, its price, what it comes to over a year, and the next renewal. Taken from the Upcoming Bills sheet, ' +
       'kept up to date from Apple’s receipts and your bank alerts. Ones marked “check” may have lapsed and are left out of the totals.</p>' +
       '<div class="sub-sort" role="group" aria-label="Sort">' +
         [["cost", "Costliest first"], ["date", "Next renewal"], ["name", "A–Z"]].map(function (o) {
           return '<button type="button" data-sort="' + o[0] + '" class="' + (sort === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
         }).join("") + '</div>' +
-      '<div class="tbl-scroll"><table class="sub-tbl"><thead><tr><th>Subscription</th><th class="num">Price</th><th class="num">Per year</th><th>Next renewal</th></tr></thead>' +
+      '<div class="tbl-scroll"><table class="sub-tbl"><thead><tr><th>Subscription</th><th>Paid by</th><th class="num">Price</th><th class="num">Per year</th><th>Next renewal</th></tr></thead>' +
       '<tbody>' + table + '</tbody></table></div></div>' +
 
     '<div class="grid k2" style="margin-top:16px">' +
