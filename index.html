@@ -1070,7 +1070,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v122";
+var APP_BUILD = "finances-shell-v123";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2188,6 +2188,23 @@ function interestTaxCards() {
   }).join("");
 }
 
+/* The bank's own figures under the FD table: interest earned on the FDs held now,
+   and for the financial year so far the FD interest paid out and the TDS taken. */
+function fdBankNote() {
+  var fb = DATA.fdBank, fds = (DATA.fds || []).filter(function (f) { return f.bankInt != null; });
+  if (!fb && !fds.length) return "";
+  var acc = fds.reduce(function (s, f) { return s + f.bankInt; }, 0);
+  var asOf = (fb && fb.asOf) || (fds[0] && fds[0].bankAsOf);
+  return '<div class="exit-box" style="margin-top:12px"><div class="lbl">Per the bank' +
+      (asOf ? ' · ' + dayLabel(asOf) + ' ' + asOf.slice(0, 4) : '') + '</div>' +
+    (fds.length ? kv('Interest earned so far on these FDs', Math.round(acc)) : '') +
+    (fb ? kv('FD interest paid out this financial year', Math.round(fb.paid)) +
+          kv('Tax (TDS) the bank deducted from it', Math.round(fb.tds), 'total') +
+          kvText('That TDS is tax already paid: it counts against your bill in your return and shows in Form 26AS. ' +
+                 'Interest is taxable as it is earned, not only when an FD matures.', '', 'note') : '') +
+    '</div>';
+}
+
 /* Banks deduct TDS at 10% on FD interest once a bank's interest to you passes
    Rs 50,000 in a financial year (used by the year's tax card's estimate). */
 var FD_TDS_RATE = 10, FD_TDS_LIMIT = 50000;
@@ -2311,11 +2328,26 @@ function yearTaxCard(compact) {         // compact: title and the four boxes onl
     }).reduce(function (s, t) { return s + t.cr; }, 0);
     fdRest += Math.max(0, share - paid);
   });
+  // The bank's own FD figures (Combined Statement, via the Fixed Deposits sheet):
+  // gross interest paid this year and the TDS actually deducted. The ledger only
+  // sees what landed after TDS, so the bank's gross replaces it when present.
+  var fb = DATA.fdBank && DATA.fdBank.asOf && DATA.fdBank.asOf >= dFrom && DATA.fdBank.asOf <= dTo ? DATA.fdBank : null;
+  var isBankFd = function (t) { return /\b5030\d{10}\b/.test(t.ds || ""); };   // HDFC FD numbers
+  var fdLedger = other.filter(isBankFd).reduce(function (s, t) { return s + t.cr; }, 0);
+  var fdGrossUp = fb ? Math.max(0, fb.paid - fdLedger) : 0;
+  otherSoFar += fdGrossUp;
   var interest = otherSoFar + sbSoFar + sbProj + fdRest;
   // bank TDS: 10% once FD interest from the bank passes the limit (same rule as the FD card)
-  var fdInterest = other.filter(function (t) { return /INTEREST CREDIT/.test(t.ds); })
-                        .reduce(function (s, t) { return s + t.cr; }, 0) + fdRest;
-  var bankTds = fdInterest > FD_TDS_LIMIT ? fdInterest * FD_TDS_RATE / 100 : 0;
+  var fdNonBank = other.filter(function (t) { return /INTEREST CREDIT/.test(t.ds) && !isBankFd(t); })
+                       .reduce(function (s, t) { return s + t.cr; }, 0);
+  var fdInterest = fb
+    ? fb.paid + fdNonBank + fdRest
+    : other.filter(function (t) { return /INTEREST CREDIT/.test(t.ds); })
+           .reduce(function (s, t) { return s + t.cr; }, 0) + fdRest;
+  var bankTds = fb
+    ? fb.tds + (fb.paid + fdRest > FD_TDS_LIMIT ? fdRest * FD_TDS_RATE / 100 : 0)
+    : (fdInterest > FD_TDS_LIMIT ? fdInterest * FD_TDS_RATE / 100 : 0);
+  var fbLbl = fb ? money(fb.tds) + ' deducted by ' + dayLabel(fb.asOf) + ' (bank statement)' : '';
 
   if (!rg) return "";                                       // older data: the interest cards still show
 
@@ -2376,9 +2408,9 @@ function yearTaxCard(compact) {         // compact: title and the four boxes onl
               ['Deducted so far (' + slips.length + ' payslips)', -salSoFar], ['Pending', salaryTax - salSoFar, 'total'],
               ['Employer will deduct, at the current rate', salYear - salSoFar, 'note']]) },
         { key: "fd", label: "Fixed deposit interest", income: fdAmt, tax: share(fdAmt), taken: bankTds,
-          pendingBy: "you", note: "bank TDS estimated",
+          pendingBy: "you", note: fb ? fbLbl : "bank TDS estimated",
           lines: intLines([['Interest paid so far', fdPaid], ['Interest still accruing', fdRest], ['Interest for the year', fdAmt, 'total']],
-                          fdAmt, bankTds, 'Less bank TDS (estimate)') },
+                          fdAmt, bankTds, fb ? 'Less bank TDS (' + money(fb.tds) + ' so far + estimate)' : 'Less bank TDS (estimate)') },
         { key: "other", label: (paidOutNames.length ? paidOutNames.join(", ") : "Other") + " interest", income: otherAmt,
           tax: share(otherAmt), taken: 0, pendingBy: "you", note: "no TDS",
           lines: intLines([['Interest for the year', otherAmt, 'total']], otherAmt, 0, 'No TDS deducted') },
@@ -2451,7 +2483,8 @@ function yearTaxCard(compact) {         // compact: title and the four boxes onl
       line('Salary', salGross, money(salGrossSoFar) + ' from ' + slips.length + ' payslips' +
         (left ? ' + ' + left + ' months at ' + money(rateSlip.gross) + ' (' + monthLabel(rateSlip.m) + ', the latest month without a bonus)' : '')) +
       line('Less standard deduction', -std, '') +
-      line('Interest already received', otherSoFar, other.length + ' credits this year — FDs, bonds and others') +
+      line('Interest already received', otherSoFar, other.length + ' credits this year — FDs, bonds and others' +
+        (fdGrossUp ? ' (HDFC FD interest at the bank\'s ' + money(fb.paid) + ' before TDS)' : '')) +
       line('Savings account interest', sbSoFar + sbProj, money(sbSoFar) + ' credited' +
         (qLeft ? ' + ' + qLeft + ' more quarter' + (qLeft > 1 ? 's' : '') + ' at ' + money(lastQ) + ' (latest quarter)' : '')) +
       line('FD interest still building up', fdRest, 'on the FDs you hold now, taxed as it accrues') +
@@ -2462,7 +2495,8 @@ function yearTaxCard(compact) {         // compact: title and the four boxes onl
       line('Cess ' + (rg.cess || 0) + '%', cess, '') +
       line('Tax for the year', total, '', true) +
       line('Less salary tax (TDS)', -salYear, money(salSoFar) + ' deducted so far' + (left ? ', ' + money(salYear - salSoFar) + ' expected over ' + left + ' months' : '')) +
-      line('Less bank TDS on FD interest', -bankTds, bankTds ? FD_TDS_RATE + '% once FD interest passes ' + money(FD_TDS_LIMIT) + ' (estimate)' : 'under the limit') +
+      line('Less bank TDS on FD interest', -bankTds, fb ? fbLbl + (bankTds > fb.tds ? ', + ' + money(bankTds - fb.tds) + ' expected on interest still accruing' : '') + '; claim it in your return (shows in Form 26AS)'
+        : bankTds ? FD_TDS_RATE + '% once FD interest passes ' + money(FD_TDS_LIMIT) + ' (estimate)' : 'under the limit') +
       line(toPay >= 0 ? 'Left for you to pay' : 'Likely refund', Math.abs(toPay),
         toPay >= 0 ? 'about ' + money(perMonth) + ' a month for the ' + monthsLeft + ' months ' + spanLbl +
           '; advance-tax instalments fall due on 15 Dec (75% of the year\'s tax) and 15 Mar (100%)' : '', true) +
@@ -3092,7 +3126,9 @@ function renderAssets() {
         (f.acct ? '<div class="acct">' + esc(f.acct) + '</div>' : "") + '</td>' +
       // value today, with what was put in and the interest so far underneath
       '<td class="num">' + money(fdNow(f)) + '<div class="muted" style="font-size:12px">' +
-        money(f.principal) + ' + ' + money(fdNow(f) - f.principal) + '</div></td>' +
+        money(f.principal) + ' + ' + money(fdNow(f) - f.principal) + '</div>' +
+        (f.bankInt != null && f.bankAsOf ? '<div class="muted" style="font-size:12px">bank: +' + money(f.bankInt) + ' by ' + dayLabel(f.bankAsOf) + '</div>' : '') +
+        '</td>' +
       '<td class="num">' + money(f.matAmt) + '<div class="muted" style="font-size:12px">+' + money(f.interest) + '</div></td>' +
       '<td>' + (f.maturity ? dayLabel(f.maturity) + " " + f.maturity.slice(0, 4) : "—") + '</td>' +
       '<td>' + (matured ? '<span class="pill ok">matured</span>'
@@ -3970,6 +4006,7 @@ function renderAssets() {
       (fdHtml
         ? '<div class="tbl-scroll"><table><thead><tr><th>FD</th><th class="num">Value today</th><th class="num">At maturity</th><th>Matures</th><th>Status</th></tr></thead><tbody>' + fdHtml + '</tbody></table></div>'
         : '<div class="empty">No fixed deposits.</div>') +
+      fdBankNote() +
     '</div>' +
 
     '<div class="card"><h2>Investments</h2>' +
