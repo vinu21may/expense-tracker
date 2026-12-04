@@ -502,6 +502,11 @@ table.top-exp .te-cat-inline { display: none; }
                     padding: 4px 0; cursor: pointer; }
 .card.flash { box-shadow: 0 0 0 2px var(--series-1), var(--shadow); transition: box-shadow .4s; }
 .up { color: var(--good-text); } .down { color: var(--critical); }
+/* Insurance side by side (v122) */
+.pol-notes { font-size: 12.5px; color: var(--text-secondary); margin: 8px 0 0; line-height: 1.45; }
+table.ins-side td, table.ins-side th { white-space: nowrap; }
+table.ins-side td.desc { white-space: normal; min-width: 170px; }
+@media (max-width: 560px) { table.ins-side th:nth-child(6), table.ins-side td:nth-child(6) { display: none; } }
 /* Subscriptions tab (v120) */
 .sub-sort { display: inline-flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
 .sub-sort button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
@@ -1065,7 +1070,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v121";
+var APP_BUILD = "finances-shell-v122";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4116,8 +4121,84 @@ function renderInsurance() {
         (p.link ? field("Policy Document", '<a class="em-open" style="margin-top:0" href="' + esc(p.link) +
           '" target="_blank" rel="noopener">Open PDF</a>') : "") +
       '</dl>' +
+      (p.notes ? '<p class="pol-notes">' + esc(p.notes) + '</p>' : '') +
     '</div>';
   }
+
+  /* Side by side (v122, 4 Dec 2026): every policy in one table, health cover
+     per person, and what it all costs a year. Derived from the sheet, so it
+     follows any change there. Who a policy covers is read from its Covers text;
+     the EY group policy gives a parent only its BASE cover, which its notes
+     state ("Base SI 5,00,000 ... base also applies to the mother"). */
+  function whoIs(p) {
+    var c = p.covers || "", out = [];
+    if (/divya's\s+(father|mother)/i.test(c)) out.push("Divya's parents");
+    if (/vinod/i.test(c)) out.push("You");
+    if (/divya(?!'s)/i.test(c)) out.push("Divya");
+    if (/padmaja|amma/i.test(c) || (/\bmother\b/i.test(c) && !/divya's/i.test(c))) out.push("Amma");
+    return out;
+  }
+  function coverFor(p, who) {
+    if (who === "Amma" && /base also applies to the mother/i.test(p.notes || "")) {
+      var m = (p.notes || "").match(/Base SI\s*([\d,]+)/i);
+      if (m) return +m[1].replace(/,/g, "");
+    }
+    return p.sum || 0;
+  }
+  var isInvest = function (p) { return /ulip|savings/i.test(p.kind || ""); };
+  var allPols = (DATA.insurance || []).slice();
+  allPols.forEach(function (p) { if (!p.next) p.next = nextPremium(p, today); });
+  var KORDER = { health: 0, life: 1, vehicle: 2, other: 3 };
+  var sideRows = allPols.slice().sort(function (a, b) {
+    var ga = isInvest(a) ? 9 : KORDER[groupOf(a.kind)], gb = isInvest(b) ? 9 : KORDER[groupOf(b.kind)];
+    if (ga !== gb) return ga - gb;
+    if (!a.next !== !b.next) return a.next ? -1 : 1;
+    return a.next && b.next ? a.next.days - b.next.days : 0;
+  }).map(function (p) {
+    var who = whoIs(p);
+    return '<tr><td class="desc"><b>' + esc(p.name) + '</b><div class="muted" style="font-size:12px">' +
+        esc(p.insurer || "") + (isInvest(p) ? ' · investment' : '') + '</div></td>' +
+      '<td>' + esc(who.length ? who.join(", ") : (p.covers || "—")) + '</td>' +
+      '<td class="num">' + (p.sum ? money(p.sum) : '<span class="muted">—</span>') + '</td>' +
+      '<td class="num">' + (p.premium ? money(p.premium) : '<span class="muted">free</span>') + '</td>' +
+      '<td>' + (p.next ? longDate(p.next.date) : '<span class="muted">' + esc(p.renewalText || "—") + '</span>') + '</td>' +
+      '<td>' + esc(p.paidFrom || "—") + '</td></tr>';
+  }).join("");
+
+  var people = ["You", "Divya", "Amma", "Divya's parents"];
+  var byPerson = people.map(function (who) {
+    var mine = allPols.filter(function (p) { return p.kind === "Health" && whoIs(p).indexOf(who) >= 0; });
+    var total = mine.reduce(function (s, p) { return s + coverFor(p, who); }, 0);
+    return '<tr><td class="desc"><b>' + esc(who) + '</b></td><td>' +
+      mine.map(function (p) { return esc(p.name) + ' <span class="muted">' + moneyShort(coverFor(p, who)) + '</span>'; }).join("<br>") +
+      '</td><td class="num"><b>' + money(total) + '</b></td></tr>';
+  }).join("");
+
+  var acctPaid = function (p) { return /^(HDFC|SBI|ICICI|Axis|Kotak)-\d{4}$/i.test(p.paidFrom || ""); };
+  var protMine = allPols.filter(function (p) { return !isInvest(p) && acctPaid(p); }).reduce(function (s, p) { return s + p.premium; }, 0);
+  var protSalary = allPols.filter(function (p) { return /salary/i.test(p.paidFrom || ""); }).reduce(function (s, p) { return s + p.premium; }, 0);
+  var protOthers = allPols.filter(function (p) { return !isInvest(p) && !acctPaid(p) && !/salary|employer/i.test(p.paidFrom || ""); }).reduce(function (s, p) { return s + p.premium; }, 0);
+  var investYear = allPols.filter(isInvest).reduce(function (s, p) { return s + p.premium; }, 0);
+
+  var sideHtml =
+    '<div class="card"><h2>All policies side by side</h2>' +
+      '<p class="cap">Every policy in one view: who it covers, the cover, the yearly premium, the next payment and who pays. ' +
+      'Investment plans (ULIPs and savings plans) are listed last: they carry some life cover but are money you put away.</p>' +
+      '<div class="tbl-scroll"><table class="ins-side"><thead><tr><th>Policy</th><th>Covers</th><th class="num">Cover</th>' +
+        '<th class="num">Premium a year</th><th>Next payment</th><th>Paid by</th></tr></thead><tbody>' + sideRows + '</tbody></table></div></div>' +
+    '<div class="grid k2" style="margin-top:16px">' +
+      '<div class="card"><h2>Health cover by person</h2>' +
+        '<p class="cap">Every health policy each person is on, added up. A floater is shared, so one claim uses it up for everyone on it; ' +
+        'the super top-up pays only above its deductible; EY’s cover ends if you leave EY.</p>' +
+        '<div class="tbl-scroll"><table><tbody>' + byPerson + '</tbody></table></div></div>' +
+      '<div class="card"><h2>What it costs a year</h2>' +
+        '<div class="kv"><span>Protection, from your account</span><b>' + money(protMine) + '</b></div>' +
+        '<div class="kv"><span>Protection, from salary (EY)</span><b>' + money(protSalary) + '</b></div>' +
+        '<div class="kv"><span>Protection in all</span><b>' + money(protMine + protSalary) + '</b></div>' +
+        (protOthers ? '<div class="kv"><span class="muted">Paid by others (Divya)</span><span class="muted">' + money(protOthers) + '</span></div>' : '') +
+        '<div class="kv" style="margin-top:10px"><span>Investment plans (savings, not spending)</span><b>' + money(investYear) + '</b></div>' +
+        '<p class="cap" style="margin-top:10px">Protection is health, term life, accident and car cover.</p></div>' +
+    '</div>';
 
   var expired = pols.filter(function (p) {
     return p.renewal && p.renewal < today;
@@ -4137,6 +4218,7 @@ function renderInsurance() {
     '<p class="cap" style="margin:0 0 16px">What is covered and when it lapses. This is cover, not money you ' +
       'hold, so it counts towards no asset total — and the premiums are already in your spending, so nothing ' +
       'here is a second record of them.</p>' +
+    (F ? '' : sideHtml + '<div style="height:16px"></div>') +
 
     // one box per kind of cover; a group with no policies is left out entirely
     (pols.length
