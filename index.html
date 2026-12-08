@@ -1070,7 +1070,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v125";
+var APP_BUILD = "finances-shell-v126";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6771,6 +6771,8 @@ function renderEmergency() {
   // ---- call buttons: national numbers first, then the family's own phones
   var calls = idx.filter(function (x) {
     return x.d.section === "Contacts" && x.d.number && (x.d.person === "Anyone" || x.d.doc === "Mobile");
+  }).sort(function (a, b) {   // the family's own phones first, then 112 / 108 / 1930
+    return (a.d.doc !== "Mobile") - (b.d.doc !== "Mobile") || a.i - b.i;
   }).map(function (x) {
     var d = x.d, digits = d.number.replace(/[^\d+]/g, "");
     var label = d.doc === "Mobile" ? d.person : d.doc.replace(/\s*\(.*\)$/, "");
