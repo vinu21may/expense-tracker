@@ -1070,7 +1070,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v123";
+var APP_BUILD = "finances-shell-v124";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6692,6 +6692,56 @@ function emClaimsLine(p, contacts) {
   return c && c.number ? emTel(c.number) : '<span class="muted">—</span>';
 }
 
+/* Money card (v124): where the money is, so a nominee knows what to claim. Built from the
+   tracker's own accounts, FDs, investments, cards and EMIs, so it never goes stale; Divya's
+   copy gets the same fields from emergency_subset.py. */
+function emMoneyCard() {
+  function d(iso) { return iso ? dayLabel(iso) + " " + iso.slice(0, 4) : ""; }
+  var rows = [];
+  function add(what, sub, num, detail) { rows.push([what, sub, num, detail]); }
+  (DATA.accounts || []).forEach(function (a) {
+    if (a.type !== "Savings" || a.status !== "Active") return;
+    add(a.bank + " savings" + (/joint/i.test(a.notes || "") ? " (joint)" : ""), "",
+        "a/c ending " + String(a.code).slice(-4),
+        a.balance == null ? "" : money(a.balance) + ' <span class="muted">on ' + d(a.balanceAsOf) + '</span>');
+  });
+  (DATA.fds || []).forEach(function (f) {
+    add("Fixed deposit", f.bank, f.acct,
+        money(f.principal) + ' <span class="muted">put in · matures ' + d(f.maturity) + ' at ' + money(f.matAmt) + '</span>');
+  });
+  var cover = {};
+  (DATA.insurance || []).forEach(function (p) { cover[p.ref] = p; });
+  (DATA.investments || []).forEach(function (i) {
+    var p = cover[i.ref];
+    add(i.name, i.provider, String(i.ref || "").replace(/^UAN /, ""),
+        money(i.value) + ' <span class="muted">on ' + d(i.valued) +
+        (p && p.sum ? ' · life cover ' + money(p.sum) : '') +
+        (i.matures ? (i.kind === "EPF" ? ' · retires ' : ' · matures ') + d(i.matures) : '') + '</span>');
+  });
+  (DATA.insurance || []).forEach(function (p) {
+    if (p.kind !== "Life (group)") return;
+    var nom = (p.notes || "").match(/Divya[^.;]*?\d+%[^.;]*?\d+%/);
+    add(p.name, p.insurer, "", '<span class="muted">' + esc(p.renewalText || "") + (nom ? ' · nominees ' + esc(nom[0]) : '') + '</span>');
+  });
+  (DATA.accounts || []).forEach(function (a) {
+    if (a.type !== "Credit Card" || a.status !== "Active") return;
+    add("Credit card: " + a.bank + " " + (a.cardName || ""), "", "card ending " + String(a.code).slice(-4),
+        a.due && a.dueDate ? money(a.due) + ' <span class="muted">due ' + d(a.dueDate) + '</span>' : '<span class="muted">nothing due</span>');
+  });
+  (DATA.emis || []).forEach(function (m) {
+    if (!(m.balP > 0)) return;
+    add("Card EMI: " + m.type.replace(/^Smart EMI — /, ""), "on the card ending " + m.card, m.loanNo,
+        money(m.balP + (m.balI || 0)) + ' <span class="muted">left, ' + esc(m.balT || "") + ' to go</span>');
+  });
+  if (!rows.length) return "";
+  return '<div class="card"><h2>Money</h2><p class="cap">Accounts, deposits, investments, cards and running EMIs, straight from the tracker. Divya is nominee on the bank accounts and FDs.</p>' +
+    '<div class="tbl-scroll"><table><thead><tr><th>What</th><th>Number</th><th>Amount</th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr><td><b>' + esc(r[0]) + '</b>' + (r[1] ? '<div class="em-where">' + esc(r[1]) + '</div>' : '') + '</td>' +
+        '<td class="em-num">' + esc(r[2]) + '</td><td>' + r[3] + '</td></tr>';
+    }).join("") + '</tbody></table></div></div>';
+}
+
 function renderEmergency() {
   var docs = DATA.documents || [];
   var host = el("tab-emergency");
@@ -6819,6 +6869,8 @@ function renderEmergency() {
             '<td>' + emClaimsLine(p, contacts) + '</td></tr>';
         }).join("") + '</tbody></table></div></div>';
     })() +
+
+    (EM.missing ? "" : emMoneyCard()) +
 
     ["Certificates", "Vehicle", "Money & legal"].map(function (sec) {
       var rows = idx.filter(function (x) { return x.d.section === sec; });
