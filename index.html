@@ -1070,7 +1070,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v124";
+var APP_BUILD = "finances-shell-v125";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6699,10 +6699,15 @@ function emMoneyCard() {
   function d(iso) { return iso ? dayLabel(iso) + " " + iso.slice(0, 4) : ""; }
   var rows = [];
   function add(what, sub, num, detail) { rows.push([what, sub, num, detail]); }
+  // full numbers from the "Bank account numbers" row, matched on the last four digits
+  var full = {};
+  (DATA.documents || []).forEach(function (x) {
+    if (x.doc === "Bank account numbers") (String(x.number || "").match(/\d{9,18}/g) || []).forEach(function (n) { full[n.slice(-4)] = n; });
+  });
   (DATA.accounts || []).forEach(function (a) {
     if (a.type !== "Savings" || a.status !== "Active") return;
     add(a.bank + " savings" + (/joint/i.test(a.notes || "") ? " (joint)" : ""), "",
-        "a/c ending " + String(a.code).slice(-4),
+        full[String(a.code).slice(-4)] || "a/c ending " + String(a.code).slice(-4),
         a.balance == null ? "" : money(a.balance) + ' <span class="muted">on ' + d(a.balanceAsOf) + '</span>');
   });
   (DATA.fds || []).forEach(function (f) {
@@ -6750,7 +6755,10 @@ function renderEmergency() {
     return;
   }
   var today = isoDate(new Date());
-  var idx = docs.map(function (d, i) { return { d: d, i: i }; });
+  // "None" rows are answered gaps (no lawyer, no loans); account numbers show on the Money card
+  var idx = docs.map(function (d, i) { return { d: d, i: i }; }).filter(function (x) {
+    return x.d.number !== "None" && x.d.doc !== "Bank account numbers";
+  });
   function keep(x) { return !EM.missing || !x.d.number; }
 
   var contacts = docs.filter(function (d) { return d.section === "Contacts"; });
