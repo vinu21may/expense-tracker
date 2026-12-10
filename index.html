@@ -883,6 +883,46 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   color: var(--series-1); border: 1px solid var(--series-1); text-decoration: none; white-space: nowrap; }
 body.em-only nav.tabs button:not([data-tab="emergency"]), body.em-only #select { display: none; }
 .em-sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 2px; }
+/* Emergency tab on a phone or iPad (v128): tables become one stacked block per item, sized to read
+   under stress: title, then the number large, then dates and details; nothing scrolls sideways.
+   Cells are labelled by emStackTables() after each render. */
+#tab-emergency .card { container-type: inline-size; }
+/* every width: the stacked layout reads better than small-print tables, on the Mac too */
+@container (min-width: 0px) {
+  #tab-emergency .tbl-scroll { overflow: visible; }
+  #tab-emergency table, #tab-emergency tbody { display: block; width: 100%; }
+  #tab-emergency thead { display: none; }
+  #tab-emergency tr { display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    padding: 14px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+  #tab-emergency tr:last-child { border-bottom: none; }
+  #tab-emergency td { display: block; padding: 0; border: none; text-align: left !important; white-space: normal; order: 2; }
+  #tab-emergency td.em-main { display: contents; }
+  #tab-emergency td.em-main > b { order: 1; font-size: 18px; line-height: 1.3; }
+  #tab-emergency td.em-main > .em-where { order: 4; }
+  #tab-emergency td.em-main > .em-open { order: 5; }
+  #tab-emergency td.em-who { order: 0; font-size: 13px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em; }
+  #tab-emergency td.em-blank { display: none; }
+  #tab-emergency td[data-label]::before { content: attr(data-label) " "; font-size: 12.5px; font-weight: 700;
+    color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+  #tab-emergency td, #tab-emergency td .em-where { font-size: 15.5px; line-height: 1.45; }
+  #tab-emergency .em-num, #tab-emergency .em-tel, #tab-emergency td.em-value { font-size: 20px; font-weight: 700; white-space: normal;
+    overflow-wrap: anywhere; }
+  #tab-emergency .em-act { font-size: 15px; font-weight: 600; padding: 8px 14px; margin: 6px 8px 0 10px; border-radius: 10px; vertical-align: middle;
+    border: 1px solid currentColor; text-decoration: none; display: inline-block; }
+  #tab-emergency .em-open { font-size: 15px; padding: 9px 16px; margin-top: 8px; }
+  #tab-emergency .em-sub { font-size: 13px; margin-top: 20px; }
+  #tab-emergency .cap { font-size: 15px; }
+  #tab-emergency .card h2 { font-size: 21px; }
+  #tab-emergency .em-calls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-emergency .em-call { min-width: 0; }
+}
+/* wide screens (iPad landscape, Mac): the stacked items sit two to a row */
+@container (min-width: 760px) {
+  #tab-emergency tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+  #tab-emergency tr:nth-last-child(2):nth-child(odd) { border-bottom: none; }
+  #tab-emergency .em-calls { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}
 
 /* ----------------------------------------------------------- select & export */
 .sel-cell { width: 34px; padding-left: 4px; padding-right: 0; }
@@ -1070,7 +1110,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v127";
+var APP_BUILD = "finances-shell-v128";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6636,7 +6676,9 @@ function emTel(s) {
 
 function emNumber(d, i) {
   if (!d.number) return '<span class="pill">to fill in</span>';
-  if (!d.hide) return d.section === "Contacts" ? emTel(d.number) : '<span class="em-num">' + esc(d.number) + '</span>';
+  // contacts, and shared Health rows like the family doctor, carry phone numbers to tap
+  if (!d.hide) return d.section === "Contacts" || (d.section === "Health" && EM_GENERIC.indexOf(d.person) >= 0)
+    ? emTel(d.number) : '<span class="em-num">' + esc(d.number) + '</span>';
   return EM.shown[i]
     ? '<span class="em-num">' + esc(d.number) + '</span>' +
       '<button class="linkish em-act" data-em-hide="' + i + '">Hide</button>' +
@@ -6690,6 +6732,27 @@ function emClaimsLine(p, contacts) {
   var re = key && new RegExp("\\b" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
   var c = contacts.filter(function (d) { return re && re.test(d.doc); })[0];
   return c && c.number ? emTel(c.number) : '<span class="muted">—</span>';
+}
+
+/* Labels the Emergency tab's table cells so the narrow-screen CSS can stack each row:
+   the cell holding the title (<b>) flows into the row, a "Who" cell becomes a small heading,
+   empty "—" cells are dropped, and later columns keep their header as a label. */
+function emStackTables(host) {
+  host.querySelectorAll("table").forEach(function (t) {
+    var heads = Array.prototype.map.call(t.querySelectorAll("thead th"), function (th) { return th.textContent.trim(); });
+    t.querySelectorAll("tbody tr").forEach(function (tr) {
+      var seenMain = false;
+      Array.prototype.forEach.call(tr.children, function (td, k) {
+        var head = heads[k] || "";
+        var text = td.textContent.trim();
+        if (!text || text === "—") { td.classList.add("em-blank"); return; }
+        if (head === "Who") { td.classList.add("em-who"); return; }
+        if (!seenMain && td.querySelector(":scope > b")) { td.classList.add("em-main"); seenMain = true; return; }
+        if (/^(Number|Policy no\.)$/.test(head)) { if (!td.querySelector(".em-num, .em-tel, .pill")) td.classList.add("em-value"); return; }
+        if (head && head !== "Amount") td.setAttribute("data-label", head);
+      });
+    });
+  });
 }
 
 /* Money card (v124): where the money is, so a nominee knows what to claim. Built from the
@@ -6895,6 +6958,7 @@ function renderEmergency() {
       'To change anything here, edit the Important Documents sheet in the workbook.</p>';
 
   host.innerHTML = html;
+  emStackTables(host);
 
   el("em-missing").addEventListener("click", function () { EM.missing = !EM.missing; renderEmergency(); });
   host.querySelectorAll("[data-em-show]").forEach(function (b) {
