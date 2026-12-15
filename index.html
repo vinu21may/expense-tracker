@@ -502,6 +502,18 @@ table.top-exp .te-cat-inline { display: none; }
                     padding: 4px 0; cursor: pointer; }
 .card.flash { box-shadow: 0 0 0 2px var(--series-1), var(--shadow); transition: box-shadow .4s; }
 .up { color: var(--good-text); } .down { color: var(--critical); }
+/* Budget lines (v130) */
+#m-budget .bud-row { padding: 10px 0; }
+#m-budget .bud-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+#m-budget .bud-bar { position: relative; height: 8px; border-radius: 4px; background: var(--plane, rgba(127,127,127,.15)); margin: 6px 0 4px; overflow: visible; }
+#m-budget .bud-bar i { display: block; height: 100%; border-radius: 4px; background: var(--series-1, #6c7cff); }
+#m-budget .bud-row.warn .bud-bar i { background: #e0a030; }
+#m-budget .bud-row.over .bud-bar i { background: #e05555; }
+#m-budget .bud-row.save .bud-bar i, #m-budget .bud-row.ok:first-of-type .bud-bar i { background: #3fb27f; }
+#m-budget .bud-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-secondary, #999); }
+#m-budget .bud-sub { font-size: 12.5px; }
+#m-budget .bud-sep { border-top: 1px solid var(--border, rgba(127,127,127,.25)); margin: 6px 0; }
+#m-budget .bud-total { display: flex; justify-content: space-between; border-top: 1px solid var(--border, rgba(127,127,127,.25)); padding-top: 10px; margin-top: 4px; }
 /* Runway card (v129) */
 table.runway td.desc { white-space: normal; min-width: 180px; }
 @media (max-width: 560px) { table.runway th:nth-child(2), table.runway td:nth-child(2) { display: none; } table.runway td.desc { min-width: 130px; } }
@@ -1113,7 +1125,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v129";
+var APP_BUILD = "finances-shell-v130";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6506,6 +6518,70 @@ function catPickers() {
   return html;
 }
 
+/* Monthly budget lines (v130, Vinod 15 Dec 2026). The limits he agreed for the
+   areas worth curtailing, and the monthly transfer to his SBI savings account.
+   Spending is Expense rows not excluded from charts; the SBI transfer is any
+   HDFC debit to his own SBI account (the NEFT/RTGS line names SBIN and him).
+   To change a limit, edit this list. */
+var BUDGETS = [
+  { name: "Shopping", hint: "clothes, gadgets, online orders", limit: 15000, test: function (t) { return t.c === "Shopping"; } },
+  { name: "Eating out & delivery", hint: "Swiggy, Zomato, cafés, coffee", limit: 8000, test: function (t) { return t.c === "Food & Dining"; } },
+  { name: "Alcohol & cigarettes", hint: "", limit: 7000, test: function (t) { return t.c === "Alcohol & Tobacco"; } },
+  { name: "Quick-delivery groceries & snacks", hint: "Blinkit and the like", limit: 8000,
+    test: function (t) { return t.c === "Groceries" && (t.s === "Quick Commerce" || t.s === "Snacks"); } },
+  { name: "Subscriptions", hint: "", limit: 5000, test: function (t) { return t.c === "Subscriptions"; } },
+  { name: "Cabs", hint: "Uber, Ola, autos", limit: 3000, test: function (t) { return t.s === "Cab Services (Uber/Ola)"; } }
+];
+var SAVE_TARGET = 25000;
+function isSbiSaving(t) {
+  return /^HDFC/.test(t.ac) && t.db > 0 && t.t === "Transfer" && /SBIN\d+-VINOD VENUGOPAL MENON/i.test(t.ds || "");
+}
+function budgetCard(k) {
+  if (!k) return "";
+  var spent = BUDGETS.map(function () { return 0; }), saved = 0;
+  var prev = (function () { var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1; if (!m) { y--; m = 12; } return y + "-" + (m < 10 ? "0" : "") + m; })();
+  var last = BUDGETS.map(function () { return 0; });
+  DATA.txns.forEach(function (t) {
+    var mk = t.d.slice(0, 7);
+    if (mk !== k && mk !== prev) return;
+    if (mk === k && isSbiSaving(t)) saved += t.db;
+    if (t.t !== "Expense" || t.x) return;
+    BUDGETS.forEach(function (b, i) {
+      if (b.test(t)) { var a = (t.db || 0) - (t.cr || 0); if (mk === k) spent[i] += a; else last[i] += a; }
+    });
+  });
+  var now = new Date(), cur = isoDate(now).slice(0, 7) === k;
+  var dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+  var pace = cur ? now.getDate() / dim : 1;                       // share of the month gone
+  var totL = 0, totS = 0;
+  var rows = BUDGETS.map(function (b, i) {
+    var v = Math.max(0, Math.round(spent[i])), pct = v / b.limit;
+    totL += b.limit; totS += v;
+    var cls = pct > 1 ? "over" : (pct > pace + 0.1 ? "warn" : "ok");
+    var left = b.limit - v;
+    return '<div class="bud-row ' + cls + '">' +
+      '<div class="bud-top"><span><b>' + esc(b.name) + '</b>' + (b.hint ? ' <small class="muted">' + esc(b.hint) + '</small>' : '') + '</span>' +
+        '<span class="num">' + money(v) + ' <small class="muted">of ' + money(b.limit) + '</small></span></div>' +
+      '<div class="bud-bar"><i style="width:' + Math.min(100, pct * 100).toFixed(1) + '%"></i>' +
+        (cur ? '<em style="left:' + (pace * 100).toFixed(1) + '%"></em>' : '') + '</div>' +
+      '<div class="bud-sub muted">' + (left >= 0 ? money(left) + ' left' : '<span class="neg">' + money(-left) + ' over</span>') +
+        ' · last month ' + money(Math.max(0, Math.round(last[i]))) + '</div></div>';
+  }).join("");
+  var sp = saved / SAVE_TARGET;
+  return '<div class="card" id="m-budget"><h2>Budget · ' + monthLabel(k) + '</h2>' +
+    '<p class="cap">The limits set on 15 Dec 2026 for the areas worth cutting back, and the monthly transfer to SBI.' +
+      (cur ? ' The thin line marks how far through the month you are (day ' + now.getDate() + ' of ' + dim + '); a bar past it is running ahead.' : '') +
+      ' Tap another month in the table below to see it here.</p>' +
+    '<div class="bud-row ' + (sp >= 1 ? "ok" : "save") + '">' +
+      '<div class="bud-top"><span><b>Saved to SBI</b> <small class="muted">transfer on salary day</small></span>' +
+        '<span class="num">' + money(saved) + ' <small class="muted">of ' + money(SAVE_TARGET) + '</small></span></div>' +
+      '<div class="bud-bar"><i style="width:' + Math.min(100, sp * 100).toFixed(1) + '%"></i></div>' +
+      '<div class="bud-sub muted">' + (sp >= 1 ? 'Done for the month' : money(SAVE_TARGET - saved) + ' still to transfer') + '</div></div>' +
+    '<div class="bud-sep"></div>' + rows +
+    '<div class="bud-total"><span>These six areas</span><b>' + money(totS) + ' <small class="muted">of ' + money(totL) + '</small></b></div>' +
+    '</div>';
+}
+
 function renderMonthly() {
   var idx = monthsIndex(DATA.txns), keys = idx.keys, map = idx.map;
   var years = [];
@@ -6551,6 +6627,7 @@ function renderMonthly() {
     STATE.mSix = sixMonthCard(mView(), STATE.mSub, yk[yk.length - 1], keys, "m-six");
   }
   host.innerHTML = filters + (mView() ? catMonthlyCard(keys) :
+    '<div id="m-budget-box"></div>' +
     '<div class="card"><h2>Income vs expenses</h2><p class="cap">' + mLabel() +
       (OO ? '. Everyday expenses only: one-off costs are set aside' : '. All expenses, one-off costs included') +
       '. Tap a month to open it below.</p>' +
@@ -6606,6 +6683,8 @@ function renderMonthly() {
     if (!box) return;
     if (shown.indexOf(STATE.mPick) < 0) STATE.mPick = shown[0];
     box.innerHTML = topExpCard(STATE.mPick);
+    var bb = el("m-budget-box");
+    if (bb) bb.innerHTML = budgetCard(STATE.mPick);
     box.querySelectorAll("button[data-rec]").forEach(function (b) {
       b.addEventListener("click", function (e) {
         e.stopPropagation();
