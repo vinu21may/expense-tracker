@@ -514,6 +514,9 @@ table.top-exp .te-cat-inline { display: none; }
 #m-budget .bud-sub { font-size: 12.5px; }
 #m-budget .bud-sep { border-top: 1px solid var(--border, rgba(127,127,127,.25)); margin: 6px 0; }
 #m-budget .bud-total { display: flex; justify-content: space-between; border-top: 1px solid var(--border, rgba(127,127,127,.25)); padding-top: 10px; margin-top: 4px; }
+#m-budget .bud-h3 { font-size: 15px; margin: 22px 0 4px; }
+table.cut td.desc { white-space: normal; min-width: 190px; }
+@media (max-width: 560px) { table.cut th:nth-child(2), table.cut td:nth-child(2), table.cut th:nth-child(4), table.cut td:nth-child(4) { display: none; } table.cut td.desc { min-width: 150px; } }
 /* Runway card (v129) */
 table.runway td.desc { white-space: normal; min-width: 180px; }
 @media (max-width: 560px) { table.runway th:nth-child(2), table.runway td:nth-child(2) { display: none; } table.runway td.desc { min-width: 130px; } }
@@ -1125,7 +1128,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v130";
+var APP_BUILD = "finances-shell-v131";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6536,6 +6539,55 @@ var SAVE_TARGET = 25000;
 function isSbiSaving(t) {
   return /^HDFC/.test(t.ac) && t.db > 0 && t.t === "Transfer" && /SBIN\d+-VINOD VENUGOPAL MENON/i.test(t.ds || "");
 }
+/* "Where to cut" (v131): the same six areas over the last 12 full months, with
+   the biggest sub-categories in each, what that is a month and what keeping to
+   the limit saves. Two watch-only lines follow (no limit): card EMIs and the
+   uncategorised small payments. Shown inside the Budget card. */
+function whereToCutHtml() {
+  var now = new Date();
+  var e0 = isoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  var s0 = isoDate(new Date(now.getFullYear() - 1, now.getMonth(), 1));
+  var extra = [
+    { name: "Card EMIs", hint: "interest and fees on top of the price", test: function (t) { return t.s === "CC Loan EMI"; } },
+    { name: "Uncategorised", hint: "small payments worth a look", test: function (t) { return t.c === "Uncategorized"; } }
+  ];
+  var areas = BUDGETS.concat(extra).map(function (b) { return { b: b, tot: 0, n: 0, subs: {} }; });
+  DATA.txns.forEach(function (t) {
+    if (t.t !== "Expense" || t.x || t.d < s0 || t.d >= e0) return;
+    var a = (t.db || 0) - (t.cr || 0);
+    areas.forEach(function (r) {
+      if (!r.b.test(t)) return;
+      r.tot += a; r.n++;
+      r.subs[t.s] = (r.subs[t.s] || 0) + a;
+    });
+  });
+  var totSave = 0;
+  var rows = areas.map(function (r) {
+    var pm = r.tot / 12, lim = r.b.limit;
+    var save = lim ? Math.max(0, pm - lim) : 0;
+    totSave += save;
+    var top = Object.keys(r.subs).filter(function (k) { return r.subs[k] > 0; })
+      .sort(function (a, b) { return r.subs[b] - r.subs[a]; }).slice(0, 3)
+      .map(function (k) { return esc(k) + ' ' + moneyShort(r.subs[k]); }).join(', ');
+    return '<tr><td class="desc"><b>' + esc(r.b.name) + '</b>' +
+        (top ? '<br><small class="muted">' + top + (r.n ? ' · ' + r.n + ' payments' : '') + '</small>' : '') + '</td>' +
+      '<td class="num">' + money(r.tot) + '</td>' +
+      '<td class="num">' + money(pm) + '</td>' +
+      '<td class="num">' + (lim ? money(lim) : '<span class="muted">watch</span>') + '</td>' +
+      '<td class="num">' + (lim ? (save > 0 ? '<b>' + money(save) + '</b>' : '<span class="muted">within</span>') : '<span class="muted">—</span>') + '</td></tr>';
+  }).join("");
+  var lbl = function (d) { return d.toLocaleString("en-IN", { month: "short", year: "numeric" }); };
+  return '<h3 class="bud-h3">Where to cut · last 12 months</h3>' +
+    '<p class="cap">' + esc(lbl(new Date(now.getFullYear() - 1, now.getMonth(), 1))) + ' – ' +
+      esc(lbl(new Date(now.getFullYear(), now.getMonth() - 1, 1))) +
+      '. What each area cost, what that is a month, and what keeping to its limit would save each month.</p>' +
+    '<div class="tbl-scroll"><table class="cut"><thead><tr><th>Area</th><th class="num">12 months</th>' +
+      '<th class="num">A month</th><th class="num">Limit</th><th class="num">Saves a month</th></tr></thead><tbody>' + rows +
+      '<tr class="m-total"><td><b>Keeping to all six limits</b></td><td></td><td></td><td></td><td class="num"><b>' + money(totSave) + '</b></td></tr>' +
+    '</tbody></table></div>' +
+    '<p class="cap" style="margin-top:8px">Rent, pet food, insurance, everyday groceries, utilities, household help, fuel, medical and Amma’s support are left as they are.</p>';
+}
+
 function budgetCard(k) {
   if (!k) return "";
   var spent = BUDGETS.map(function () { return 0; }), saved = 0;
@@ -6579,6 +6631,7 @@ function budgetCard(k) {
       '<div class="bud-sub muted">' + (sp >= 1 ? 'Done for the month' : money(SAVE_TARGET - saved) + ' still to transfer') + '</div></div>' +
     '<div class="bud-sep"></div>' + rows +
     '<div class="bud-total"><span>These six areas</span><b>' + money(totS) + ' <small class="muted">of ' + money(totL) + '</small></b></div>' +
+    whereToCutHtml() +
     '</div>';
 }
 
