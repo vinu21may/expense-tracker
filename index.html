@@ -502,6 +502,9 @@ table.top-exp .te-cat-inline { display: none; }
                     padding: 4px 0; cursor: pointer; }
 .card.flash { box-shadow: 0 0 0 2px var(--series-1), var(--shadow); transition: box-shadow .4s; }
 .up { color: var(--good-text); } .down { color: var(--critical); }
+/* Runway card (v129) */
+table.runway td.desc { white-space: normal; min-width: 180px; }
+@media (max-width: 560px) { table.runway th:nth-child(2), table.runway td:nth-child(2) { display: none; } table.runway td.desc { min-width: 130px; } }
 /* Insurance side by side (v122) */
 .pol-notes { font-size: 12.5px; color: var(--text-secondary); margin: 8px 0 0; line-height: 1.45; }
 table.ins-side td, table.ins-side th { white-space: nowrap; }
@@ -1110,7 +1113,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v128";
+var APP_BUILD = "finances-shell-v129";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -3019,6 +3022,126 @@ function renderTxns() {
   if (more) more.addEventListener("click", function () { STATE.tLimit += 200; renderTxns(); });
 }
 
+/* "How long could we last without work?" (v129, Vinod 15 Dec 2026).
+   A month-by-month run-down of the money he could live on, against his own
+   spending. Everything is read from data.json, so it moves with the data:
+     money now   - bank cash (bankCash, less card dues) plus every holding that
+                   can be cashed in today (the Exit Values "today" figure, FDs
+                   recomputed daily by renderAssets)
+     EPF         - its current value, assumed withdrawn in the second month
+     bonds       - a locked holding with a known maturity and yearly interest
+                   (the 54EC bonds): interest monthly, capital at maturity
+     spending    - the last 12 full months of Expense rows not excluded from
+                   charts; "core" leaves out the one-off sub-categories below
+     premiums    - yearly premiums of the investment-type life policies (ULIP /
+                   savings), each until its holding matures
+     health      - premiums now paid through salary (the employer's group
+                   cover) that he would have to buy himself
+   Spending grows 6% a year. FD interest is left out (the FDs are being spent),
+   and tax on interest is not taken off; the caption says both. */
+var RUNWAY_ONE_OFF = ["Property Sale", "Home Improvement", "Moving & Relocation", "Electronics"];
+var RUNWAY_INFLATION = 6;
+function runwayHtml(exits) {
+  var now = new Date();
+  var end = new Date(now.getFullYear(), now.getMonth(), 1);           // first of this month
+  var start = new Date(end.getFullYear() - 1, end.getMonth(), 1);
+  var iso = function (d) { return isoDate(d); };
+  var s0 = iso(start), e0 = iso(end);
+  var all = 0, core = 0;
+  DATA.txns.forEach(function (t) {
+    if (t.t !== "Expense" || t.x || t.d < s0 || t.d >= e0) return;
+    var a = (t.db || 0) - (t.cr || 0);
+    all += a;
+    if (RUNWAY_ONE_OFF.indexOf(t.s) < 0) core += a;
+  });
+  if (!all) return "";
+  var bc = bankCash();
+  var cash = bc.total - (bc.cardsDue || 0);
+  var cashable = exits.filter(function (x) { return x.today !== null && x.today !== undefined; });
+  var cashIn = cashable.reduce(function (t, x) { return t + x.today; }, 0);
+  var epf = (DATA.investments || []).filter(function (i) { return /EPF/i.test(i.kind || i.name); })
+    .reduce(function (t, i) { return t + (i.value || 0); }, 0);
+  var bonds = exits.filter(function (x) { return x.today === null && x.yearlyInterest > 0 && x.maturity; });
+  var health = (DATA.insurance || []).filter(function (p) { return /health/i.test(p.kind) && /salary/i.test(p.paidFrom || ""); })
+    .reduce(function (t, p) { return t + (p.premium || 0); }, 0);
+  var monthsTo = function (dstr) {                                    // "28 Feb 2031" or ISO -> months from now
+    var d = new Date(dstr); if (isNaN(d)) return null;
+    return (d.getFullYear() - now.getFullYear()) * 12 + d.getMonth() - now.getMonth();
+  };
+  var invs = DATA.investments || [];
+  var prem = (DATA.insurance || []).filter(function (p) { return /ULIP|savings/i.test(p.kind) && p.premium > 0; })
+    .map(function (p) {
+      var word = p.name.split(" ")[0] + " " + (p.name.split(" ")[1] || "");
+      var inv = invs.filter(function (i) { return i.name.indexOf(word) >= 0; })
+        .sort(function (a, b) { return (a.matures || "") < (b.matures || "") ? -1 : 1; })[0];
+      return { yearly: p.premium, until: inv && inv.matures ? monthsTo(inv.matures) : 999 };
+    });
+  var premNow = prem.reduce(function (t, p) { return t + p.yearly; }, 0);
+
+  function run(monthly, withPrem) {
+    var pot = cash + cashIn, out = null, back = null, m;
+    for (m = 1; m <= 360; m++) {
+      if (m === 2) pot += epf;
+      bonds.forEach(function (b) {
+        var bm = monthsTo(b.matures);
+        if (m <= bm) pot += b.yearlyInterest / 12;
+        if (m === bm) pot += b.maturity;
+      });
+      var spend = monthly * Math.pow(1 + RUNWAY_INFLATION / 100, (m - 1) / 12) + health / 12;
+      if (withPrem) prem.forEach(function (p) { if (m <= p.until) spend += p.yearly / 12; });
+      var before = pot;
+      pot -= spend;
+      if (pot < 0) {                       // money gone: no borrowing, the gap is months without cash
+        if (out === null) out = m;
+        else if (back !== null) return { out: out, back: back, last: m };
+        pot = 0;
+      } else if (out !== null && back === null && before > spend * 2) back = m;   // a lump sum arrived
+    }
+    return { out: out, back: back, last: out === null ? null : m };
+  }
+  function when(m) { var d = new Date(now.getFullYear(), now.getMonth() + m, 1); return d.toLocaleString("en-IN", { month: "short", year: "numeric" }); }
+  function span(m) { var y = Math.floor(m / 12), r = m % 12; return (y ? y + (y > 1 ? " years" : " year") : "") + (y && r ? " " : "") + (r ? r + (r > 1 ? " months" : " month") : ""); }
+  var rows = [
+    ["Core spending, keep paying the investment premiums", core / 12, true],
+    ["Core spending, investment premiums stopped", core / 12, false],
+    ["Spending like the last 12 months, one-offs included", all / 12, true]
+  ].map(function (r) {
+    var o = run(r[1], r[2]);
+    var first = o.out === null ? '30+ years' : span(o.out) + ' <small class="muted">(' + when(o.out) + ')</small>';
+    var later = o.out === null ? '' : o.back
+      ? 'gap of ' + span(o.back - o.out) + ', then the bonds last to ' + when(o.last)
+      : '—';
+    return '<tr><td class="desc">' + r[0] + '</td><td class="num">' + money(r[1]) + '</td><td>' + first + '</td><td>' + later + '</td></tr>';
+  }).join("");
+  var oneOff = all - core;
+  return '<div class="card" id="runway-card"><h2>How long could we last without work?</h2>' +
+    '<p class="cap">If salary stopped today: the money you can reach, spent at your own pace. Spending is the 12 months ' +
+      esc(when(-12)) + ' – ' + esc(when(-1)) + '; balances are as of today.</p>' +
+    '<div class="grid k4w" style="margin-bottom:12px">' +
+      '<div class="exit-box"><div class="lbl">Money you can reach</div><div class="v">' + money(cash + cashIn + epf) + '</div>' +
+        kv('In the bank (less card dues)', Math.round(cash)) +
+        cashable.map(function (x) { return kv(esc(x.name.split(" (")[0]), x.today); }).join('') +
+        kv('EPF (withdrawn after you stop)', epf) + '</div>' +
+      '<div class="exit-box"><div class="lbl">Arrives later</div><div class="v">' +
+        money(bonds.reduce(function (t, b) { return t + b.maturity; }, 0)) + '</div>' +
+        bonds.map(function (b) { return kv(esc(b.name.replace(" Capital Gain Bonds", " bonds")) + ' · ' + esc(b.matures), b.maturity) +
+          kv('interest each year until then', b.yearlyInterest, 'note'); }).join('') +
+        kvText('Cannot be sold or borrowed against before then', '', 'note') + '</div>' +
+      '<div class="exit-box"><div class="lbl">What you spend a month</div><div class="v">' + money(core / 12) + '</div>' +
+        kv('Everything, last 12 months', Math.round(all / 12)) +
+        kv('of which one-offs', Math.round(oneOff / 12), 'note') +
+        kv('Core (the figure above)', Math.round(core / 12), 'total') +
+        kv('+ investment premiums', Math.round(premNow / 12)) +
+        kv('+ health cover now paid via salary', Math.round(health / 12)) + '</div>' +
+    '</div>' +
+    '<div class="tbl-scroll"><table class="runway"><thead><tr><th>If you live on</th><th class="num">A month</th>' +
+      '<th>Money lasts</th><th>After that</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<p class="cap" style="margin-top:10px">One-offs are ' + esc(RUNWAY_ONE_OFF.join(", ").toLowerCase()) + '. ' +
+      'Spending rises ' + RUNWAY_INFLATION + '% a year. Not counted: FD interest (the FDs are being spent), tax on interest, ' +
+      'the 2036 HDFC Life plans, and any income Divya brings in. EPF withdrawal rules change, so check them before relying on it. ' +
+      'An estimate from your own records, not financial advice.</p></div>';
+}
+
 function renderAssets() {
   var mov = accountMovement(DATA.txns);
   var today = new Date().toISOString().slice(0, 10);
@@ -3977,6 +4100,7 @@ function renderAssets() {
       'Cash in savings accounts is not counted here; it is on the Bank &amp; Cards tab.</p>' +
     '</div>' +
     nomineeHtml +
+    runwayHtml(exits) +
 
     '<div class="card"><h2>What your money is in</h2>' +
       '<p class="cap">Every holding on one scale, biggest first. Each bar is that holding ' +
