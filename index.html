@@ -1128,7 +1128,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v132";
+var APP_BUILD = "finances-shell-v133";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1336,12 +1336,23 @@ function goldDraw(g) {
 
 function charted(t) { return !t.x; }
 
+/* What a row adds to spending (Vinod, 21 Dec 2026): a refund -- a credit filed
+   under a spending category -- comes off that category, in the month the money
+   came back. Two kinds of credit are filed there but are NOT refunds, and are
+   ignored as they always were: household transfers received whose notes mention
+   insurance (rows filed Insurance Premium), and a remittance under Loans & EMI. */
+function spendOf(t) {
+  if (t.t !== "Expense") return 0;
+  if (t.s === "Insurance Premium" || t.c === "Loans & EMI") return t.db || 0;
+  return (t.db || 0) - (t.cr || 0);
+}
+
 function blankAgg() {
   return { income: 0, expense: 0, invest: 0, transfer: 0, count: 0 };
 }
 function addTo(a, t) {
   if (t.t === "Income")        a.income   += t.cr;
-  else if (t.t === "Expense")  a.expense  += t.db;
+  else if (t.t === "Expense")  a.expense  += spendOf(t);
   // Invested is NEW money only: an FD redemption (a Savings-typed credit)
   // offsets the placements it funds, so a rollover shows as the interest
   // reinvested rather than the whole deposit. Can go negative in a month that
@@ -1371,7 +1382,7 @@ function categoryTotals(txns, monthK) {
   txns.forEach(function (t) {
     if (!charted(t) || t.t !== "Expense") return;
     if (monthK && monthKey(t.d) !== monthK) return;
-    map[t.c] = (map[t.c] || 0) + t.db;
+    map[t.c] = (map[t.c] || 0) + spendOf(t);
   });
   return Object.keys(map).map(function (k) { return { name: k, value: map[k] }; })
                          .sort(function (a, b) { return b.value - a.value; });
@@ -1382,7 +1393,7 @@ function subCategoryTotals(txns, cat, monthK) {
   txns.forEach(function (t) {
     if (!charted(t) || t.t !== "Expense" || t.c !== cat) return;
     if (monthK && monthKey(t.d) !== monthK) return;
-    map[t.s] = (map[t.s] || 0) + t.db;
+    map[t.s] = (map[t.s] || 0) + spendOf(t);
   });
   return Object.keys(map).map(function (k) { return { name: k, value: map[k] }; })
                          .sort(function (a, b) { return b.value - a.value; });
@@ -1395,7 +1406,7 @@ function subMonthlyTotals(txns, cat, sub, keys) {
   txns.forEach(function (t) {
     if (!charted(t) || t.t !== "Expense" || t.c !== cat || t.s !== sub) return;
     var k = monthKey(t.d);
-    if (k in map) map[k] += t.db;
+    if (k in map) map[k] += spendOf(t);
   });
   return keys.map(function (k) { return map[k]; });
 }
@@ -1758,6 +1769,10 @@ function mixHex(a, b, t) {
 
 function chartDonut(container, rows, total, period, onPick, highlight) {
   if (!rows.length || !(total > 0)) { container.innerHTML = '<div class="empty">No spending recorded in this period.</div>'; return; }
+  // a category that got back more than it spent has no slice; the heading keeps the true total
+  var netTotal = total;
+  rows = rows.filter(function (r) { return r.value > 0; });
+  total = rows.reduce(function (a, r) { return a + r.value; }, 0);
   var shown = rows.slice(0, RING_COLOURS.length), rest = rows.slice(RING_COLOURS.length);
   shown = shown.map(function (r, i) { return { name: r.name, value: r.value, colour: RING_COLOURS[i] }; });
   if (rest.length) shown.push({ name: "Other (" + rest.length + ")", value: rest.reduce(function (a, r) { return a + r.value; }, 0),
@@ -1833,7 +1848,7 @@ function chartDonut(container, rows, total, period, onPick, highlight) {
     ' role="img" aria-label="Share of spending by category, ' + esc(period) + '"><defs>' + defs + '</defs>' +
     '<ellipse cx="' + CX + '" cy="' + (CY + 10) + '" rx="' + (R + 6) + '" ry="' + ((R + 6) * K) + '" fill="#000" opacity=".22" filter="blur(10px)" style="filter:blur(10px)"/>' +
     faces.map(function (f) { return f.d; }).join("") + '</svg></div>' +
-    '<div class="donut-legend"><div class="rl-head"><span class="rl-total">' + money(total) + '</span>' +
+    '<div class="donut-legend"><div class="rl-head"><span class="rl-total">' + money(netTotal) + '</span>' +
     '<span class="rl-sub">spent · ' + esc(period) + '</span></div>' + legend + '</div></div>';
 
   var wrap = container.querySelector(".chartwrap"), svg = wrap.querySelector("svg");
@@ -2606,9 +2621,9 @@ function renderOverview() {
     DATA.txns.forEach(function (t) {
       var b = byDay[t.d];
       if (!b || !charted(t) || t.t !== "Expense") return;
-      b.total += t.db;
+      b.total += spendOf(t);
       var nm = t.n || t.s || t.c;
-      b.items[nm] = (b.items[nm] || 0) + t.db;
+      b.items[nm] = (b.items[nm] || 0) + spendOf(t);
     });
     days.forEach(function (b) {
       b.top = Object.keys(b.items).map(function (k) { return { name: k, v: b.items[k] }; })
@@ -2634,6 +2649,7 @@ function renderOverview() {
     var name = t.n || t.s || t.c || "—";
     var amt = t.t === "Income" ? "+" + money(t.cr)
             : t.t === "Savings" ? (t.db >= t.cr ? money(t.db - t.cr) : "+" + money(t.cr - t.db))
+            : t.cr > t.db ? "+" + money(t.cr - t.db)
             : "−" + money(t.db);
     return '<div class="r-row" data-ti="' + txnIndex(t) + '"><span class="r-ic ' + kind + '" aria-hidden="true">' + esc((t.c || "?").charAt(0)) + '</span>' +
       '<div class="r-txt"><div class="r-name">' + esc(name) + '</div>' +
@@ -2847,7 +2863,7 @@ function renderSpending() {
     '</div>' +
 
     '<div class="card"><h2>Where the money went</h2>' +
-      '<p class="cap">' + (scopeMonth ? monthLabel(scopeMonth) : "All time") + '. Each category\'s share of spending; tap a slice or a name to break it down.</p>' +
+      '<p class="cap">' + (scopeMonth ? monthLabel(scopeMonth) : "All time") + '. Each category\'s share of spending, after refunds; tap a slice or a name to break it down.</p>' +
       '<div id="s-donut"></div></div>' +
 
     '<div class="card"><h2>Spending by category</h2>' +
@@ -2944,7 +2960,7 @@ function renderTxns() {
 
   var rows = filteredTxns();
   var shown = rows.slice(0, STATE.tLimit);
-  var debits = rows.reduce(function (s, t) { return s + (t.t === "Expense" ? t.db : 0); }, 0);
+  var debits = rows.reduce(function (s, t) { return s + spendOf(t); }, 0);
   var credits = rows.reduce(function (s, t) { return s + (t.t === "Income" ? t.cr : 0); }, 0);
   var nExcluded = rows.reduce(function (s, t) { return s + (t.x ? 1 : 0); }, 0);
 
@@ -3065,7 +3081,7 @@ function runwayHtml(exits) {
   var all = 0, core = 0;
   DATA.txns.forEach(function (t) {
     if (t.t !== "Expense" || t.x || t.d < s0 || t.d >= e0) return;
-    var a = (t.db || 0) - (t.cr || 0);
+    var a = spendOf(t);
     all += a;
     if (RUNWAY_ONE_OFF.indexOf(t.s) < 0) core += a;
   });
@@ -6142,7 +6158,7 @@ function monthDetail(k) {
     if (t.t === "Income") { var nm = t.s || t.c || "Other"; inc[nm] = (inc[nm] || 0) + t.cr; }
     else if (t.t === "Expense") {
       if (STATE.mOneOff && isOneOff(t)) return;           // listed in its own box below
-      exp[t.c] = (exp[t.c] || 0) + t.db; if (t.db > 0) big.push(t);
+      exp[t.c] = (exp[t.c] || 0) + spendOf(t); if (t.db > 0) big.push(t);
     }
     else if (t.t === "Savings" && (t.db || t.cr)) inv.push(t);
   });
@@ -6257,7 +6273,7 @@ function catName(cat) {
   return c ? c + ' (' + nm.toLowerCase() + ')' : nm;
 }
 function inGroup(g, t) {
-  if (!charted(t) || t.t !== "Expense" || !(t.db > 0)) return false;
+  if (!charted(t) || t.t !== "Expense" || !spendOf(t)) return false;   // refunds stay in, as a minus
   var oo = isOneOff(t), rec = !oo && isRecurring(t);
   return g.split("+").indexOf(oo ? "@oneoff" : rec ? "@recurring" : "@everyday") >= 0;
 }
@@ -6283,7 +6299,7 @@ function catRows(cat, sub) {
   });
 }
 function nOf(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
-function catAmt(t) { return t.t === "Income" ? t.cr : t.db; }
+function catAmt(t) { return t.t === "Income" ? t.cr : spendOf(t); }   // a refund is a minus
 
 /* One transaction in an opened month: row number, date, the note (if any) and
    the bank's description in full underneath, amount on the right. */
@@ -6293,7 +6309,8 @@ function txnLine(t, amt, tag) {
   return '<div class="kv m-line"><span><span class="muted">#' + t.row + '</span> ' + dayLabel(t.d) + ' · ' +
       (card ? '<span class="m-card">' + esc(card) + '</span> ' : '') +
       (t.n ? '<span class="m-note">' + esc(t.n) + '</span>' : '') + (tag ? ' <span class="muted">' + esc(tag) + '</span>' : '') +
-      '<span class="m-desc">' + esc(t.ds) + '</span></span><b>' + money(amt) + '</b></div>';
+      (amt < 0 ? ' <span class="muted">· refund</span>' : '') +
+      '<span class="m-desc">' + esc(t.ds) + '</span></span><b>' + (amt < 0 ? '−' + money(-amt) : money(amt)) + '</b></div>';
 }
 
 /* Six-month comparison for one category, or one sub-category: the six months
@@ -6312,12 +6329,14 @@ function sixMonthCard(cat, sub, endK, keys, id) {
   sixKeys.forEach(function (k) { tot[k] = 0; });
   catRows(cat, sub).forEach(function (t) {
     var k = monthKey(t.d), v = catAmt(t);
-    if (!(k in tot) || v <= 0) return;
+    if (!(k in tot) || !v) return;
     isInc = t.t === "Income";
     tot[k] += v;
-    if (!stats[k]) stats[k] = { n: 0, big: null };
-    stats[k].n++;
-    if (!stats[k].big || v > catAmt(stats[k].big)) stats[k].big = t;
+    if (v > 0) {                                  // a refund lowers the total but is not an entry
+      if (!stats[k]) stats[k] = { n: 0, big: null };
+      stats[k].n++;
+      if (!stats[k].big || v > catAmt(stats[k].big)) stats[k].big = t;
+    }
     var sb = partOf(cat, t);
     if (!bySub[sb]) bySub[sb] = {};
     bySub[sb][k] = (bySub[sb][k] || 0) + v;
@@ -6388,7 +6407,7 @@ function sixMonthCard(cat, sub, endK, keys, id) {
 
 function catMonthDetail(k) {
   var V = mView();
-  var rows = catRows(V, STATE.mSub).filter(function (t) { return monthKey(t.d) === k && catAmt(t) > 0; })
+  var rows = catRows(V, STATE.mSub).filter(function (t) { return monthKey(t.d) === k && catAmt(t); })
                                            .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   var bySub = {};
   var G = isGroup(V);
@@ -6413,7 +6432,7 @@ function catMonthlyCard(allKeys) {
   var cat = mView(), sub = STATE.mSub, rows = catRows(cat, sub);
   var isInc = rows.length && rows[0].t === "Income";
   var per = {}, cnt = {};
-  rows.forEach(function (t) { var k = monthKey(t.d); per[k] = (per[k] || 0) + catAmt(t); if (catAmt(t) > 0) cnt[k] = (cnt[k] || 0) + 1; });
+  rows.forEach(function (t) { var k = monthKey(t.d); per[k] = (per[k] || 0) + catAmt(t); if (catAmt(t)) cnt[k] = (cnt[k] || 0) + 1; });
   var first = Object.keys(per).sort()[0];
   var keys = allKeys.filter(function (k) { return first && k >= first; });
   var idx = monthsIndex(DATA.txns).map;
@@ -6554,7 +6573,7 @@ function whereToCutHtml() {
   var areas = BUDGETS.concat(extra).map(function (b) { return { b: b, tot: 0, n: 0, subs: {} }; });
   DATA.txns.forEach(function (t) {
     if (t.t !== "Expense" || t.x || t.d < s0 || t.d >= e0) return;
-    var a = (t.db || 0) - (t.cr || 0);
+    var a = spendOf(t);
     areas.forEach(function (r) {
       if (!r.b.test(t)) return;
       r.tot += a; r.n++;
@@ -6599,7 +6618,7 @@ function budgetCard(k) {
     if (mk === k && isSbiSaving(t)) saved += t.db;
     if (t.t !== "Expense" || t.x) return;
     BUDGETS.forEach(function (b, i) {
-      if (b.test(t)) { var a = (t.db || 0) - (t.cr || 0); if (mk === k) spent[i] += a; else last[i] += a; }
+      if (b.test(t)) { var a = spendOf(t); if (mk === k) spent[i] += a; else last[i] += a; }
     });
   });
   var now = new Date(), cur = isoDate(now).slice(0, 7) === k;
@@ -6837,7 +6856,7 @@ function topExpCard(k) {
   var rec = month.filter(isRecurring), recSum = rec.reduce(function (s, t) { return s + t.db; }, 0);
   var rows = (noRec ? month.filter(function (t) { return !isRecurring(t); }) : month)
     .sort(function (a, b) { return b.db - a.db; });
-  var all = month.reduce(function (s, t) { return s + t.db; }, 0);
+  var all = (monthsIndex(DATA.txns).map[k] || blankAgg()).expense;   // after refunds, as in the table
   var top = rows.slice(0, TOP_EXP_N);
   var sum = top.reduce(function (s, t) { return s + t.db; }, 0);
   return '<h2>Top expenses · ' + monthLabel(k) + '</h2>' +
