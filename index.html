@@ -30,6 +30,8 @@
   --series-2:       #ef6a45;   /* expense */
   --series-3:       #10a37f;   /* categorical slot 3 (Salary: employers) */
   --series-4:       #e0a100;   /* categorical slot 4 */
+  --cat-6:          #38bdf8;
+  --cat-7:          #f472b6;
   --seq-500:        #2f47c4;
   --seq-450:        #3d57d6;
   --seq-400:        #4f6bed;
@@ -154,6 +156,126 @@
   --glass-hi:       rgba(255,255,255,.22);
   --shadow:         inset 0 1px 0 rgba(255,255,255,.04), 0 10px 28px -12px rgba(0,0,0,.6);
 }
+
+/* v135 (24 Dec 2026): five soothing palettes, picked from the Appearance menu.
+   Each rides on the light or dark tokens above (data-theme is set to match) and
+   swaps only colours; data-palette also quietens the rainbow parts: sidebar icon
+   tints, the coloured inner boxes and the wallet card all follow the one accent. */
+:root[data-palette="mist"] {
+  --surface-1: #f8f9fb; --surface-2: #f0f2f5; --plane: #eceff3;
+  --text-primary: #2a3440; --text-secondary: #55606e; --muted: #8792a0;
+  --grid: #dde2e8; --baseline: #c8cfd8; --border: rgba(42,52,64,.10);
+  --series-1: #5b7a99; --series-2: #b07f72; --series-3: #6f9484; --series-4: #b39a6b;
+  --seq-500: #3f5a75; --seq-450: #4d6a87; --seq-400: #5b7a99; --seq-350: #7891ab; --seq-300: #97aabf; --seq-250: #b6c4d3;
+  --good: #5f8f78; --good-text: #4c7a64; --warning: #b8955a; --critical: #b5675e;
+  --accent: #5b7a99; --accent-2: #7891ab; --cat-6: #8aa5a0; --cat-7: #a397ad;
+  --hover: rgba(42,52,64,.05);
+  --sidebar-bg: #f8f9fb;
+  --tint-a: 12%;
+  --track: rgba(42,52,64,.06);
+  --bar-shadow: rgba(42,52,64,.14);
+  --glass-surface: rgba(248,249,251,.74);
+  --glass-edge: rgba(255,255,255,.8);
+  --glass-shadow: 0 0 0 1px rgba(42,52,64,.06), inset 0 1px 0 rgba(255,255,255,.9), 0 10px 26px -18px rgba(42,52,64,.22);
+  --ambient: radial-gradient(1000px 700px at 10% -10%, rgba(91,122,153,.09), transparent 65%);
+}
+:root[data-palette="sage"] {
+  --surface-1: #f8faf6; --surface-2: #f0f4ee; --plane: #edf1eb;
+  --text-primary: #28322a; --text-secondary: #525d54; --muted: #86927f;
+  --grid: #dce3d8; --baseline: #c6d0c2; --border: rgba(40,50,42,.10);
+  --series-1: #6b8f71; --series-2: #b08a6c; --series-3: #7d9aa3; --series-4: #b3a06b;
+  --seq-500: #4a6b50; --seq-450: #587b5e; --seq-400: #6b8f71; --seq-350: #86a68b; --seq-300: #a3bca7; --seq-250: #c1d3c4;
+  --good: #6b8f71; --good-text: #557a5b; --warning: #b89a5a; --critical: #b06a5e;
+  --accent: #6b8f71; --accent-2: #86a68b; --cat-6: #9aa88a; --cat-7: #a8979a;
+  --hover: rgba(40,50,42,.05);
+  --sidebar-bg: #f8faf6;
+  --tint-a: 12%;
+  --track: rgba(40,50,42,.06);
+  --bar-shadow: rgba(40,50,42,.14);
+  --glass-surface: rgba(248,250,246,.74);
+  --glass-edge: rgba(255,255,255,.8);
+  --glass-shadow: 0 0 0 1px rgba(40,50,42,.06), inset 0 1px 0 rgba(255,255,255,.9), 0 10px 26px -18px rgba(40,50,42,.22);
+  --ambient: radial-gradient(1000px 700px at 10% -10%, rgba(107,143,113,.09), transparent 65%);
+}
+:root[data-palette="linen"] {
+  --surface-1: #faf8f4; --surface-2: #f3efe8; --plane: #f2efe9;
+  --text-primary: #2f2924; --text-secondary: #5e554d; --muted: #9a8f83;
+  --grid: #e5dfd5; --baseline: #d2c9bc; --border: rgba(47,41,36,.10);
+  --series-1: #8b7766; --series-2: #b2877a; --series-3: #7f9985; --series-4: #b39a6b;
+  --seq-500: #65564a; --seq-450: #776657; --seq-400: #8b7766; --seq-350: #a39282; --seq-300: #bcae9f; --seq-250: #d4c9bd;
+  --good: #6f8f78; --good-text: #5a7a63; --warning: #b8955a; --critical: #b0675c;
+  --accent: #8b7766; --accent-2: #a39282; --cat-6: #8f9fa3; --cat-7: #ab95a0;
+  --hover: rgba(47,41,36,.05);
+  --sidebar-bg: #faf8f4;
+  --tint-a: 12%;
+  --track: rgba(47,41,36,.06);
+  --bar-shadow: rgba(47,41,36,.14);
+  --glass-surface: rgba(250,248,244,.74);
+  --glass-edge: rgba(255,255,255,.8);
+  --glass-shadow: 0 0 0 1px rgba(47,41,36,.06), inset 0 1px 0 rgba(255,255,255,.9), 0 10px 26px -18px rgba(47,41,36,.22);
+  --ambient: radial-gradient(1000px 700px at 10% -10%, rgba(139,119,102,.09), transparent 65%);
+}
+:root[data-palette="dusk"] {
+  --surface-1: #232830; --surface-2: #2a3039; --plane: #1b1f25;
+  --text-primary: #dfe4ea; --text-secondary: #a9b2bd; --muted: #7c8694;
+  --grid: #2e343d; --baseline: #3a414c; --border: rgba(200,210,225,.10);
+  --series-1: #8fa6bf; --series-2: #c49b8e; --series-3: #8fb3a1; --series-4: #c9b083;
+  --seq-500: #b3c4d6; --seq-450: #9fb4ca; --seq-400: #8fa6bf; --seq-350: #7890aa; --seq-300: #627a93; --seq-250: #4f647b;
+  --good: #8fb3a1; --good-text: #9cc2af; --warning: #cdb07a; --critical: #cf8c84;
+  --accent: #8fa6bf; --accent-2: #a6b8cc; --cat-6: #9fb7b9; --cat-7: #b5a3bb;
+  --hover: rgba(223,228,234,.06);
+  --sidebar-bg: #232830;
+  --tint-a: 16%;
+  --track: rgba(223,228,234,.07);
+  --bar-shadow: rgba(0,0,0,.32);
+  --glass-surface: rgba(35,40,48,.78);
+  --glass-edge: rgba(255,255,255,.06);
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 12px 28px -18px rgba(0,0,0,.55);
+  --ambient: radial-gradient(1000px 700px at 10% -10%, rgba(143,166,191,.10), transparent 65%);
+}
+:root[data-palette="teal"] {
+  --surface-1: #1b2a2f; --surface-2: #213338; --plane: #142024;
+  --text-primary: #dde9e7; --text-secondary: #a5b9b6; --muted: #76908d;
+  --grid: #263a3f; --baseline: #31484d; --border: rgba(190,220,215,.10);
+  --series-1: #7fb0aa; --series-2: #cfa08e; --series-3: #9bb59a; --series-4: #cdb382;
+  --seq-500: #a8cdc8; --seq-450: #93c0ba; --seq-400: #7fb0aa; --seq-350: #69998f; --seq-300: #557f78; --seq-250: #436762;
+  --good: #8fbf9f; --good-text: #9fcbad; --warning: #cdb382; --critical: #d08f86;
+  --accent: #7fb0aa; --accent-2: #9cc4bf; --cat-6: #8fa9c0; --cat-7: #b8a3b0;
+  --hover: rgba(221,233,231,.06);
+  --sidebar-bg: #1b2a2f;
+  --tint-a: 16%;
+  --track: rgba(221,233,231,.07);
+  --bar-shadow: rgba(0,0,0,.32);
+  --glass-surface: rgba(27,42,47,.78);
+  --glass-edge: rgba(255,255,255,.06);
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 12px 28px -18px rgba(0,0,0,.55);
+  --ambient: radial-gradient(1000px 700px at 10% -10%, rgba(127,176,170,.10), transparent 65%);
+}
+:root[data-palette] nav.tabs button { --tint: var(--accent); }
+:root[data-palette] :is(.exit-box, .acct-card, .em-call) { --tint: var(--accent); }
+:root[data-palette] :is(.exit-box, .acct-card, .em-call):nth-child(even) { --tint: var(--series-3); }
+:root[data-palette] .acct-cards .acct-card.cv-good { --tint: var(--good); }
+:root[data-palette] .acct-cards .acct-card.cv-bad  { --tint: var(--critical); }
+:root[data-palette] .em-call.sos { --tint: var(--critical); }
+:root[data-palette] .wallet {
+  background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,0) 55%),
+              linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #1c232b), color-mix(in srgb, var(--accent) 48%, #1c232b));
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 16px 34px -20px rgba(0,0,0,.45);
+}
+/* the Appearance menu */
+.theme-menu { position: fixed; z-index: 200; min-width: 230px; padding: 8px; border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-1) 92%, transparent); border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px -16px rgba(0,0,0,.45); }
+.theme-menu .tm-h { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 8px 10px 4px; letter-spacing: .02em; }
+.theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0;
+  background: none; color: var(--text-primary); font: inherit; font-size: 14.5px; border-radius: 10px; cursor: pointer; text-align: left; }
+.theme-menu button:hover, .theme-menu button:focus-visible { background: var(--hover); outline: none; }
+.theme-menu button[aria-checked="true"] { font-weight: 600; }
+.theme-menu button[aria-checked="true"]::after { content: "\2713"; margin-left: auto; color: var(--accent); }
+.theme-menu .tm-sw { width: 22px; height: 22px; border-radius: 7px; flex: none; border: 1px solid var(--border); }
+.theme-menu .tm-sub { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -1016,7 +1138,11 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 (function () {
   var pref = "dark";
   try { pref = localStorage.getItem("theme") || "dark"; } catch (e) {}
-  if (pref === "dark" || pref === "light") {
+  var pal = { mist: "light", sage: "light", linen: "light", dusk: "dark", teal: "dark" };
+  if (pal[pref]) {
+    document.documentElement.setAttribute("data-theme", pal[pref]);
+    document.documentElement.setAttribute("data-palette", pref);
+  } else if (pref === "dark" || pref === "light") {
     document.documentElement.setAttribute("data-theme", pref);
   }
 })();
@@ -1082,7 +1208,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
         <div class="page-title" id="page-title">Overview</div>
         <div class="stamp" id="stamp"></div>
       </div>
-      <button class="linkish" id="theme" title="Appearance: dark, light, or follow this device">Appearance</button>
+      <button class="linkish" id="theme" title="Appearance: choose a colour theme">Appearance</button>
       <button class="linkish" id="select" aria-label="Select rows to export" title="Tick rows on this tab and export them as a spreadsheet">Select</button>
       <button class="linkish" id="refresh" aria-label="Refresh">Refresh</button>
       <button class="linkish" id="signout" aria-label="Sign out">Sign out</button>
@@ -1128,7 +1254,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v134";
+var APP_BUILD = "finances-shell-v135";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1743,7 +1869,7 @@ function chartIncomeExpense(container, keys, map, fit, opts) {
  * the legend, matching the caret on the bars.
  */
 var DONUT_COLOURS = ["var(--series-1)", "var(--accent-2)", "var(--series-3)", "var(--series-2)",
-                     "var(--series-4)", "#38bdf8", "#f472b6"];
+                     "var(--series-4)", "var(--cat-6)", "var(--cat-7)"];
 
 /*
  * v87 (2 Nov 2026): the donut is now a 3D glass ring, after a banking-app design
@@ -1757,6 +1883,15 @@ var DONUT_COLOURS = ["var(--series-1)", "var(--accent-2)", "var(--series-3)", "v
  */
 var RING_COLOURS = ["#4f6bff", "#a26bff", "#2dd4a0", "#f5b83d", "#ff7a59", "#38bdf8", "#f472b6"];
 var RING_OTHER = "#94a3b8";
+// v135: under a soothing palette the ring takes that palette's soft colours instead
+function ringColours() {
+  if (!document.documentElement.hasAttribute("data-palette")) return RING_COLOURS;
+  var cs = getComputedStyle(document.documentElement);
+  return ["--series-1", "--series-3", "--series-4", "--series-2", "--accent-2", "--cat-6", "--cat-7"].map(function (v, i) {
+    var c = cs.getPropertyValue(v).trim();
+    return /^#[0-9a-f]{6}$/i.test(c) ? c : RING_COLOURS[i];
+  });
+}
 
 function mixHex(a, b, t) {
   var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), out = "#";
@@ -1773,8 +1908,9 @@ function chartDonut(container, rows, total, period, onPick, highlight) {
   var netTotal = total;
   rows = rows.filter(function (r) { return r.value > 0; });
   total = rows.reduce(function (a, r) { return a + r.value; }, 0);
-  var shown = rows.slice(0, RING_COLOURS.length), rest = rows.slice(RING_COLOURS.length);
-  shown = shown.map(function (r, i) { return { name: r.name, value: r.value, colour: RING_COLOURS[i] }; });
+  var RC = ringColours();
+  var shown = rows.slice(0, RC.length), rest = rows.slice(RC.length);
+  shown = shown.map(function (r, i) { return { name: r.name, value: r.value, colour: RC[i] }; });
   if (rest.length) shown.push({ name: "Other (" + rest.length + ")", value: rest.reduce(function (a, r) { return a + r.value; }, 0),
                                 colour: RING_OTHER, lump: true });
 
@@ -8043,32 +8179,105 @@ function reloadApp() {
 /* Appearance: follow the device, or force light or dark. Three states rather
    than a two-way switch, so "whatever my phone is doing" stays reachable once
    you have touched it — that is the default and most people want it back. */
-var THEMES = ["dark", "light", "system"];
-var THEME_LABEL = { system: "Match device", light: "Light", dark: "Dark" };
+/* v135 (24 Dec 2026): Appearance opens a menu: the original Dark / Light / Match
+   device, plus five soothing palettes (each is a light or dark base with calmer
+   colours). The choice lives in localStorage "theme", read before paint in <head>. */
+var THEME_OPTS = [
+  { id: "dark",   label: "Dark",         group: "Original", sw: "#0a0d14", plane: "#0a0d14" },
+  { id: "light",  label: "Light",        group: "Original", sw: "#f4f6fb", plane: "#f4f6fb" },
+  { id: "system", label: "Match device", group: "Original", sw: "linear-gradient(135deg,#f4f6fb 50%,#0a0d14 50%)" },
+  { id: "mist",   label: "Mist",         group: "Soothing", sub: "light", sw: "#5b7a99", plane: "#eceff3", base: "light" },
+  { id: "sage",   label: "Sage",         group: "Soothing", sub: "light", sw: "#6b8f71", plane: "#edf1eb", base: "light" },
+  { id: "linen",  label: "Linen",        group: "Soothing", sub: "light", sw: "#8b7766", plane: "#f2efe9", base: "light" },
+  { id: "dusk",   label: "Dusk",         group: "Soothing", sub: "dark",  sw: "#8fa6bf", plane: "#1b1f25", base: "dark" },
+  { id: "teal",   label: "Deep teal",    group: "Soothing", sub: "dark",  sw: "#7fb0aa", plane: "#142024", base: "dark" }
+];
+function themeOpt(id) {
+  for (var i = 0; i < THEME_OPTS.length; i++) if (THEME_OPTS[i].id === id) return THEME_OPTS[i];
+  return THEME_OPTS[0];
+}
 
 function themePref() {
-  try { return localStorage.getItem("theme") || "dark"; } catch (e) { return "dark"; }
+  var v = "dark";
+  try { v = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  return themeOpt(v).id;
 }
 
 function applyTheme(pref) {
-  if (pref === "system") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", pref);
+  var o = themeOpt(pref), root = document.documentElement;
+  if (o.base) { root.setAttribute("data-theme", o.base); root.setAttribute("data-palette", o.id); }
+  else {
+    root.removeAttribute("data-palette");
+    if (pref === "system") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", pref);
+  }
   // the iOS status bar sits on this, so it has to track the resolved theme
-  var dark = pref === "dark" || (pref === "system" &&
-    window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  var dark = pref === "system" ? (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) : null;
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#0a0d14" : "#f4f6fb");
+  if (meta) meta.setAttribute("content", o.plane || (dark ? "#0a0d14" : "#f4f6fb"));
   var btn = el("theme");
   if (btn) {
-    btn.textContent = THEME_LABEL[pref];
-    btn.setAttribute("aria-label", "Appearance: " + THEME_LABEL[pref] + ". Tap to change.");
+    btn.textContent = o.label;
+    btn.setAttribute("aria-label", "Appearance: " + o.label + ". Tap to choose.");
+    btn.setAttribute("aria-haspopup", "menu");
   }
 }
 
+function closeThemeMenu() {
+  var m = document.querySelector(".theme-menu");
+  if (m) m.remove();
+  var b = el("theme"); if (b) b.setAttribute("aria-expanded", "false");
+  document.removeEventListener("pointerdown", themeMenuOutside, true);
+  document.removeEventListener("keydown", themeMenuKey, true);
+}
+function themeMenuOutside(e) {
+  if (!e.target.closest(".theme-menu") && !e.target.closest("#theme")) closeThemeMenu();
+}
+function themeMenuKey(e) { if (e.key === "Escape") { closeThemeMenu(); el("theme").focus(); } }
+
+function openThemeMenu() {
+  closeThemeMenu();
+  var cur = themePref(), btn = el("theme");
+  var m = document.createElement("div");
+  m.className = "theme-menu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Appearance");
+  var group = "";
+  THEME_OPTS.forEach(function (o) {
+    if (o.group !== group) {
+      group = o.group;
+      var h = document.createElement("div"); h.className = "tm-h"; h.textContent = group; m.appendChild(h);
+    }
+    var b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", o.id === cur ? "true" : "false");
+    var sw = document.createElement("span"); sw.className = "tm-sw"; sw.style.background = o.sw;
+    var t = document.createElement("span"); t.textContent = o.label;
+    b.appendChild(sw); b.appendChild(t);
+    if (o.sub) { var sb = document.createElement("span"); sb.className = "tm-sub"; sb.textContent = o.sub; b.appendChild(sb); }
+    b.addEventListener("click", function () {
+      try { localStorage.setItem("theme", o.id); } catch (e) {}
+      applyTheme(o.id);
+      closeThemeMenu();
+      // charts read some colours when drawn, so redraw the tab in the new palette
+      if (window.DATA && STATE.tab) { try { switchTab(STATE.tab, true); } catch (e) {} }
+    });
+    m.appendChild(b);
+  });
+  document.body.appendChild(m);
+  var r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+  var top = r.bottom + 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  m.style.left = left + "px"; m.style.top = top + "px";
+  btn.setAttribute("aria-expanded", "true");
+  var first = m.querySelector('[aria-checked="true"]') || m.querySelector("button");
+  if (first) first.focus();
+  setTimeout(function () {
+    document.addEventListener("pointerdown", themeMenuOutside, true);
+    document.addEventListener("keydown", themeMenuKey, true);
+  }, 0);
+}
+
 el("theme").addEventListener("click", function () {
-  var next = THEMES[(THEMES.indexOf(themePref()) + 1) % THEMES.length];
-  try { localStorage.setItem("theme", next); } catch (e) {}
-  applyTheme(next);
+  if (document.querySelector(".theme-menu")) closeThemeMenu(); else openThemeMenu();
 });
 
 if (window.matchMedia) {
