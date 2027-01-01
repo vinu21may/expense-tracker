@@ -1526,7 +1526,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v136";
+var APP_BUILD = "finances-shell-v137";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6040,9 +6040,10 @@ function renderSalary() {
      - rates.json, next to this file: the fixed rates (bank, Post Office, RBI
        bond, company FDs, 54EC), which Claude's scheduled check keeps current --
        no website publishes these in a form the app could read for itself;
-     - fund returns worked out live from the latest mutual-fund prices
-       (api.mfapi.in, which allows the app to read it): liquid and arbitrage
-       over the last 12 months, corporate bond funds over 3 years, because one
+     - funds.json, beside data.json: fund returns a daily GitHub Action works
+       out from mutual-fund prices (api.mfapi.in). Since about 1 Jan 2027 that
+       site does not reliably let the app read it directly, so that is now only
+       the backup. Liquid and arbitrage are over the last 12 months, corporate bond funds over 3 years, because one
        year of a bond fund mostly shows the latest move in interest rates.
    Both are kept in localStorage so they survive a restart. Long-run
    assumptions (index fund, gold, ULIP, guaranteed plan) are not rates and stay
@@ -6122,7 +6123,26 @@ function refreshRates() {
       return { asOf: lastD, rate: (Math.pow(+last.nav / +then.nav, 1 / years) - 1) * 100 };
     });
   }
-  var funds = Promise.all(Object.keys(LIVE_FUNDS).map(function (k) {
+  // funds.json: a copy next to the app when testing, else the private data repo
+  function fundsFile() {
+    var owner = localStorage.getItem(LS.owner), repo = localStorage.getItem(LS.repo), token = localStorage.getItem(LS.token);
+    return fetch("funds.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("no local funds"); return r.json();
+    }).catch(function () {
+      if (!owner || !repo || !token) throw new Error("not signed in");
+      return fetch("https://api.github.com/repos/" + encodeURIComponent(owner) + "/" +
+                   encodeURIComponent(repo) + "/contents/funds.json", {
+        cache: "no-store",
+        headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw" }
+      }).then(function (r) {
+        if (!r.ok) throw new Error("funds.json " + r.status); return r.json();
+      });
+    }).then(function (f) {
+      if (!f || !f.asOf || !Object.keys(LIVE_FUNDS).every(function (k) { return typeof f[k] === "number"; })) throw new Error("bad funds.json");
+      return f;
+    });
+  }
+  function fundsLive() { return Promise.all(Object.keys(LIVE_FUNDS).map(function (k) {
     var F = LIVE_FUNDS[k];
     return Promise.all(F.codes.map(function (c) { return fundReturn(c, F.years); })).then(function (res) {
       return { k: k, rate: res.reduce(function (t, x) { return t + x.rate; }, 0) / res.length,
@@ -6131,6 +6151,14 @@ function refreshRates() {
   })).then(function (list) {
     var f = { asOf: list.map(function (x) { return x.asOf; }).sort()[0] };
     list.forEach(function (x) { f[x.k] = Math.round(x.rate * 100) / 100; });
+    return f;
+  }); }
+  var funds = fundsFile().then(function (f) {
+    // the daily job has stopped if this is over 10 days old: try the prices themselves
+    if (Date.now() - new Date(f.asOf + "T00:00:00") < 10 * 864e5) return f;
+    return fundsLive().catch(function () { return f; });
+  }, fundsLive).then(function (f) {
+    if (FUNDS_LIVE && FUNDS_LIVE.asOf > f.asOf) return true;   // already showing newer prices
     applyFundRates(f);
     try { localStorage.setItem("ft.ratesFunds", JSON.stringify(f)); } catch (e) {}
     return true;
@@ -6453,7 +6481,7 @@ function renderInvest() {
       var m = [];
       if (!ok.fixed) m.push("couldn't reach the fixed-rate list");
       else m.push(RATES.asOf === before.fixed ? "fixed rates: no newer check yet" : "fixed rates updated");
-      if (!ok.funds) m.push("couldn't reach the fund-price service (try again later)");
+      if (!ok.funds) m.push("couldn't get the fund returns (try again later)");
       else m.push("fund returns updated");
       var now = new Date();
       c.ratesMsg = "Refreshed at " + now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + ": " + m.join("; ") + ".";
