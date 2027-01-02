@@ -310,7 +310,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .gate-card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
 .gate-card p.sub { margin: 0 0 22px; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--text-secondary); }
-input[type=text], input[type=password], select {
+input[type=text], input[type=password], input[type=date], select {
   width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit;
   color: var(--text-primary); background: var(--plane);
   border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px;
@@ -875,8 +875,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
 .filters .f { display: flex; flex-direction: column; }
 .filters label { margin-bottom: 5px; }
-.filters select, .filters input[type=text] { margin-bottom: 0; min-width: 150px; }
+.filters select, .filters input[type=text], .filters input[type=date] { margin-bottom: 0; min-width: 150px; }
 .filters input[type=text] { min-width: 220px; }
+.filters .datebox { display: flex; gap: 6px; align-items: center; }
+.filters .datebox button { min-width: 44px; padding: 0; }
+.filters .datebox button[hidden] { display: none; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 10px 16px; font-size: 14px; background: var(--surface-1); color: var(--text-secondary); }
 .seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
@@ -1287,7 +1290,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 :root[data-amb] .sel-sheet .sum,
 :root[data-amb] .sel-sheet .acts button { font-size: 14px; }
 :root[data-amb] body,
-:root[data-amb] input[type=text],:root[data-amb] input[type=password],:root[data-amb] select,
+:root[data-amb] input[type=text],:root[data-amb] input[type=password],:root[data-amb] .filters input[type=date],:root[data-amb] select,
 :root[data-amb] button,
 :root[data-amb] .sidebar .brand,
 :root[data-amb] .page-title,
@@ -1354,7 +1357,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 :root[data-amb] main { padding: 16px calc(24px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); }
 @media (max-width: 699px) { :root[data-amb] main { padding-left: 16px; padding-right: 16px; } }
 :root[data-amb] .filters label { color: var(--text-primary); }
-:root[data-amb] .filters :is(select, input[type=text]) { background-color: var(--glass-surface); border-color: var(--glass-edge); border-radius: 24px; color: var(--text-primary); }
+:root[data-amb] .filters :is(select, input[type=text], input[type=date]) { background-color: var(--glass-surface); border-color: var(--glass-edge); border-radius: 24px; color: var(--text-primary); }
 
 /* Overview: the figure first */
 :root[data-amb] .wallet { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-primary); padding: 0; overflow: visible; max-width: 640px; margin: 24px 0 40px; }
@@ -1528,7 +1531,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v138";
+var APP_BUILD = "finances-shell-v139";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2594,7 +2597,7 @@ function chartNetLine(container, keys, map, fit, onPick) {
    ===================================================================== */
 
 var STATE = { mTopNoRec: (function () { try { return localStorage.getItem("ft.mTopRec") === "out"; } catch (e) { return false; } })(), ovTaxOpen: {}, mOneOff: (function () { try { return !!localStorage.getItem("ft.mOneOff"); } catch (e) { return false; } })(), mOpen: {}, mYear: "last12" /* opens on the last 12 months (Vinod, 2 Nov 2026), as Overview does; years and "All years" are in the picker */, mCat: "", mGrps: {}, mSub: "", mcOpen: {}, tab: "overview", month: null, salMonth: null, spendScope: "month", spendCat: null, spendSub: null, fitScale: true,
-              tq: "", tAcct: "", tCat: "", tSub: "", tType: "", tMonth: null, tLimit: 200,
+              tq: "", tAcct: "", tCat: "", tSub: "", tType: "", tMonth: null, tDate: "", tLimit: 200,
               insFilter: "", billFilter: "" };
 
 /* A summary tile that can be tapped. `key` is what it filters to; the tile
@@ -3180,7 +3183,7 @@ function renderOverview() {
   tap(el("ov-bills"), function () { STATE.billFilter = "15"; switchTab("bills"); });
   if (el("ov-all")) el("ov-all").addEventListener("click", function () {
     STATE.tq = ""; STATE.tAcct = ""; STATE.tCat = ""; STATE.tSub = ""; STATE.tType = "";
-    STATE.tMonth = STATE.month; switchTab("txns");
+    STATE.tMonth = STATE.month; STATE.tDate = ""; switchTab("txns");
   });
   if (el("ov-chips")) el("ov-chips").querySelectorAll("button").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -3343,15 +3346,18 @@ function filteredTxns() {
     if (STATE.tSub && t.s !== STATE.tSub) return false;
     if (STATE.tType && t.t !== STATE.tType) return false;
     var rowHit = t.row && (q === String(t.row) || q === "#" + t.row);
-    // a typed row number finds that row whatever month is picked
-    if (STATE.tMonth && monthKey(t.d) !== STATE.tMonth && !rowHit) return false;
+    // a typed row number finds that row whatever month or date is picked
+    if (STATE.tDate) { if (t.d.slice(0, 10) !== STATE.tDate && !rowHit) return false; }
+    else if (STATE.tMonth && monthKey(t.d) !== STATE.tMonth && !rowHit) return false;
     if (q && !rowHit && (t.ds + " " + t.c + " " + t.s + " " + t.m + " " + t.n + " " + (t.ref || ""))
                .toLowerCase().indexOf(q) < 0) return false;
     return true;
   }).sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
 }
 
-function renderTxns() {
+/* keepFilters (v139): redraw the totals and the list but leave the filter row
+   alone, so the date picker is not torn down while it is still open. */
+function renderTxns(keepFilters) {
   var idx = monthsIndex(DATA.txns);
   // v92 (2 Nov 2026): the tab opens on the current month (null = not chosen yet).
   // Early in a month, before anything is recorded for it, the latest month with
@@ -3394,6 +3400,8 @@ function renderTxns() {
     '<div class="filters">' +
       '<div class="f"><label for="t-q">Search</label><input id="t-q" type="text" placeholder="Merchant, description, note, reference, row…" value="' + esc(STATE.tq) + '"></div>' +
       '<div class="f"><label for="t-month">Month</label><select id="t-month">' + monthOptions(idx.keys, STATE.tMonth, true) + '</select></div>' +
+      '<div class="f"><label for="t-date">Date</label><div class="datebox"><input id="t-date" type="date" value="' + esc(STATE.tDate) + '">' +
+        '<button id="t-dclr" type="button" aria-label="Clear the date, show the whole month" title="Show the whole month"' + (STATE.tDate ? "" : " hidden") + '>✕</button></div></div>' +
       '<div class="f"><label for="t-acct">Account</label><select id="t-acct">' + opts(acctList, STATE.tAcct, "All accounts", accountLabel) + '</select></div>' +
       '<div class="f"><label for="t-cat">Category</label><select id="t-cat">' + opts(catList, STATE.tCat, "All categories") + '</select></div>' +
       '<div class="f"><label for="t-sub">Sub-category</label><select id="t-sub"' + (STATE.tCat ? "" : " disabled") + '>' +
@@ -3418,7 +3426,9 @@ function renderTxns() {
 
     '<div class="card">' +
       (rows.length === 0
-        ? '<div class="empty">Nothing matches those filters.</div>'
+        ? '<div class="empty">' + (STATE.tDate
+            ? "Nothing on " + dayLabel(STATE.tDate) + " " + STATE.tDate.slice(0, 4) + " matches those filters."
+            : "Nothing matches those filters.") + '</div>'
         : '<div class="tbl-scroll"><table><thead><tr>' +
           '<th class="rowno">Row</th><th>Date</th><th>Description</th><th>Category</th><th>Account</th>' +
           '<th class="num">Out</th><th class="num">In</th><th>Reference</th>' +
@@ -3445,6 +3455,22 @@ function renderTxns() {
     '</div>';
 
   var host = el("tab-txns");
+  function wireMore() {
+    var more = el("t-more");
+    if (more) more.addEventListener("click", function () { STATE.tLimit += 200; renderTxns(); });
+  }
+  var bar = keepFilters && host.querySelector(".filters");
+  if (bar) {
+    while (bar.nextSibling) host.removeChild(bar.nextSibling);
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    tmp.removeChild(tmp.firstChild);                       // the new copy of the filter row
+    while (tmp.firstChild) host.appendChild(tmp.firstChild);
+    el("t-month").value = STATE.tMonth;
+    el("t-dclr").hidden = !STATE.tDate;
+    wireMore();
+    return;
+  }
   host.innerHTML = html;
 
   var q = el("t-q");
@@ -3457,20 +3483,33 @@ function renderTxns() {
       var f = el("t-q"); f.focus(); f.setSelectionRange(f.value.length, f.value.length);
     }, 250);
   });
-  ["t-month:tMonth", "t-acct:tAcct", "t-sub:tSub", "t-type:tType"].forEach(function (pair) {
+  ["t-acct:tAcct", "t-sub:tSub", "t-type:tType"].forEach(function (pair) {
     var p = pair.split(":");
     el(p[0]).addEventListener("change", function () { STATE[p[1]] = this.value; STATE.tLimit = 200; renderTxns(); });
   });
+  // Month and Date (v139) are one choice: picking a month drops the date, and
+  // picking a date moves the month with it, so clearing the date shows that month.
+  el("t-month").addEventListener("change", function () {
+    STATE.tMonth = this.value; STATE.tDate = ""; STATE.tLimit = 200; renderTxns();
+  });
+  el("t-date").addEventListener("change", function () {
+    var v = this.value;
+    if (v && v < "2000") return;                           // a year still being typed: 0002, 0020...
+    if (v === STATE.tDate) return;
+    STATE.tDate = v;
+    if (v) STATE.tMonth = idx.map[monthKey(v)] ? monthKey(v) : "";
+    STATE.tLimit = 200; renderTxns(true);
+  });
+  el("t-dclr").addEventListener("click", function () { STATE.tDate = ""; STATE.tLimit = 200; renderTxns(); });
   // Changing the category invalidates whatever sub-category was chosen under it.
   el("t-cat").addEventListener("change", function () {
     STATE.tCat = this.value; STATE.tSub = ""; STATE.tLimit = 200; renderTxns();
   });
   el("t-clear").addEventListener("click", function () {
     STATE.tq = ""; STATE.tAcct = ""; STATE.tCat = ""; STATE.tSub = "";
-    STATE.tType = ""; STATE.tMonth = ""; STATE.tLimit = 200; renderTxns();
+    STATE.tType = ""; STATE.tMonth = ""; STATE.tDate = ""; STATE.tLimit = 200; renderTxns();
   });
-  var more = el("t-more");
-  if (more) more.addEventListener("click", function () { STATE.tLimit += 200; renderTxns(); });
+  wireMore();
 }
 
 /* "How long could we last without work?" (v129, Vinod 15 Dec 2026).
@@ -7177,7 +7216,7 @@ function renderMonthly() {
     scope.querySelectorAll(".m-txns").forEach(function (b) {
       b.addEventListener("click", function (e) {
         e.stopPropagation();
-        STATE.tMonth = b.getAttribute("data-m"); STATE.tq = ""; STATE.tAcct = ""; STATE.tCat = STATE.mCat;
+        STATE.tMonth = b.getAttribute("data-m"); STATE.tDate = ""; STATE.tq = ""; STATE.tAcct = ""; STATE.tCat = STATE.mCat;
         STATE.tSub = STATE.mSub; STATE.tType = ""; STATE.tLimit = 200;
         switchTab("txns");
       });
@@ -8460,7 +8499,7 @@ function followLink() {
   }
 }
 function linkFilters(month) {
-  STATE.tq = STATE.tAcct = STATE.tCat = STATE.tSub = STATE.tType = ""; STATE.tMonth = month; STATE.tLimit = 200;
+  STATE.tq = STATE.tAcct = STATE.tCat = STATE.tSub = STATE.tType = STATE.tDate = ""; STATE.tMonth = month; STATE.tLimit = 200;
 }
 function dropLink() { if (!LINK) return; LINK = ""; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
 ["pointerdown", "keydown"].forEach(function (n) { addEventListener(n, function (e) { if (e.isTrusted) dropLink(); }, true); });
