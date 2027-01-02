@@ -622,6 +622,8 @@ table.top-exp .te-cat-inline { display: none; }
              font-size: 13.5px; color: var(--text-secondary); }
 .filterbar button { font: inherit; font-weight: 600; color: var(--series-1); background: none; border: 0;
                     padding: 4px 0; cursor: pointer; }
+tr.linked td { background: color-mix(in srgb, var(--series-1) 26%, transparent); }
+tr.linked { outline: 2px solid var(--series-1); outline-offset: -2px; scroll-margin: 120px; }
 .card.flash { box-shadow: 0 0 0 2px var(--series-1), var(--shadow); transition: box-shadow .4s; }
 .up { color: var(--good-text); } .down { color: var(--critical); }
 /* Budget lines (v130) */
@@ -1526,7 +1528,7 @@ body.selecting main { padding-bottom: calc(110px + env(safe-area-inset-bottom));
 var LS = { owner: "ft.owner", repo: "ft.repo", token: "ft.token", cache: "ft.cache" };
 
 /* Must equal CACHE in sw.js -- bump both together. Refresh compares them. */
-var APP_BUILD = "finances-shell-v137";
+var APP_BUILD = "finances-shell-v138";
 
 var inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 var inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -8421,7 +8423,48 @@ function boot(data, fromCache) {
   }
 
   switchTab(STATE.tab);
+  followLink();
 }
+
+/* Links from other apps (v138, Vinod 2 Jan 2027): Ask my notes opens the exact entry.
+     #tx-20261102-1250000-5119   date, amount in paise, ledger row (a hint: rows can move)
+     #find-electricity           Transactions, every month, searched
+     #tab-insurance              one tab
+   Nothing after the # is ever sent to a server. LINK is kept until something is
+   tapped, because boot runs twice (offline copy, then fresh data). */
+var LINK = location.hash;
+function followLink() {
+  var m, tab;
+  if (!LINK || !DATA || DATA.emergencyOnly) return;
+  if ((m = /^#tab-([a-z]+)$/.exec(LINK))) {
+    tab = document.querySelector('nav.tabs button[data-tab="' + m[1] + '"]');
+    if (tab) switchTab(m[1]);
+  } else if ((m = /^#find-(.+)$/.exec(LINK))) {
+    var q = ""; try { q = decodeURIComponent(m[1]); } catch (e) { return; }
+    linkFilters(""); STATE.tq = q;
+    // the search wants the exact phrase; fall back to its longest word
+    if (!filteredTxns().length) STATE.tq = q.split(/\s+/).sort(function (a, b) { return b.length - a.length; })[0];
+    switchTab("txns");
+  } else if ((m = /^#tx-(\d{4})(\d\d)(\d\d)-(\d+)-(\d+)$/.exec(LINK))) {
+    var day = m[1] + "-" + m[2] + "-" + m[3], amt = +m[4], row = +m[5];
+    var hits = DATA.txns.filter(function (t) { return t.d.slice(0, 10) === day && Math.round((t.db || t.cr || 0) * 100) === amt; });
+    var t = hits.filter(function (x) { return x.row === row; })[0] || hits[0];
+    linkFilters(monthKey(day)); STATE.tab = "txns";
+    if (t) STATE.tLimit = Math.max(200, filteredTxns().indexOf(t) + 1);
+    switchTab("txns");
+    if (!t) return;
+    var tr = document.querySelector('#tab-txns tr[data-ti="' + txnIndex(t) + '"]');
+    if (!tr) return;
+    tr.classList.add("linked"); tr.setAttribute("tabindex", "-1"); tr.focus({ preventScroll: true });
+    tr.scrollIntoView({ block: "center" });
+  }
+}
+function linkFilters(month) {
+  STATE.tq = STATE.tAcct = STATE.tCat = STATE.tSub = STATE.tType = ""; STATE.tMonth = month; STATE.tLimit = 200;
+}
+function dropLink() { if (!LINK) return; LINK = ""; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+["pointerdown", "keydown"].forEach(function (n) { addEventListener(n, function (e) { if (e.isTrusted) dropLink(); }, true); });
+window.addEventListener("hashchange", function () { LINK = location.hash; followLink(); });
 
 document.querySelectorAll("nav.tabs button").forEach(function (b) {
   b.addEventListener("click", function () { switchTab(b.dataset.tab); });
